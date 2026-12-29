@@ -94,3 +94,19 @@ test('FAC-33 one A4 page, binary-safe xref and inert text', async () => {
   assert.doesNotMatch(pdf,/JavaScript/);
   assert.equal(pdf.indexOf('xref'),Number(pdf.match(/startxref\n(\d+)/)[1]));
 });
+
+import { reviewText } from '../src/utils/projectInsights.ts';
+test('FAC-33 wrap whole words unless a token exceeds the full line', () => {
+  const fits = s => s.length <= 14;
+  assert.deepEqual(wrapName('500,00 EUR. Само препоръка.', fits), ['500,00 EUR.', 'Само', 'препоръка.']);
+  assert.deepEqual(wrapName('one abcdefghi end', s => s.length <= 6), ['one', 'abcdef', 'ghi', 'end']);
+});
+
+test('FAC-33 separate the amount and disclaimer in both languages', () => {
+  const bg = key => key === 'Advice only. No changes made.' ? 'Само препоръка. Няма промени.' : key;
+  for (const project of [job, {...job, budget:8000, estimated_remaining_cost:null}]) {
+    assert.match(reviewText(project, bg, n => n + ',00 EUR'), /500,00 EUR\. Само препоръка\./);
+    assert.match(reviewText(project, key => key, n => n + '.00 EUR'), /500\.00 EUR\. Advice only\./);
+  }
+  assert.doesNotMatch(reviewText({...job, estimated_remaining_cost:0}, key => key, String), /\.\./);
+});

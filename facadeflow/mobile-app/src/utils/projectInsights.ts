@@ -63,7 +63,7 @@ export function getReview(project: Project) {
 export function reviewText(project: Project, t: (key: string) => string, money: (n: number) => string) {
   const review = getReview(project);
   if (!review) return '';
-  return [t(review.label), review.amount ? money(review.amount) : '', t('Advice only. No changes made.')].filter(Boolean).join(' ');
+  return [t(review.label), review.amount ? money(review.amount) + '.' : '', t('Advice only. No changes made.')].filter(Boolean).join(' ');
 }
 
 export function getWarnings(project: Project): JobHealth[] {

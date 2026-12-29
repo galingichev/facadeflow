@@ -11,12 +11,26 @@ export type OwnerSheet = {
 export function wrapName(text: string, fits: (s: string) => boolean) {
   const lines: string[] = [];
   let line = '';
-  for (const char of text.replace(/\s+/gu, ' ').trim()) {
-    if (line && !fits(line + char)) {
-      lines.push(line);
-      line = '';
+  for (const word of text.trim().split(/\s+/u)) {
+    const candidate = line ? line + ' ' + word : word;
+    if (fits(candidate)) {
+      line = candidate;
+      continue;
     }
-    line += char;
+    if (line) lines.push(line);
+    if (fits(word)) {
+      line = word;
+      continue;
+    }
+    // Only an oversized token needs character-level breaks.
+    line = '';
+    for (const char of word) {
+      if (line && !fits(line + char)) {
+        lines.push(line);
+        line = '';
+      }
+      line += char;
+    }
   }
   return [...lines, line];
 }
