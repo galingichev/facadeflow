@@ -16,7 +16,7 @@ import type { ExpenseCategory, Project, ProjectExpense, ProjectFinancials } from
 import { formatCurrency, formatDate, getProjectStatusLabel } from '../../../src/utils';
 import { useI18n } from '../../../src/i18n';
 import { translateCanonical } from '../../../src/utils/i18nUtils';
-import { formatMarginPercent, getStageAwareFinancialDisplay } from '../../../src/utils/projectInsights';
+import { getJobHealth, warningText, formatMarginPercent, getStageAwareFinancialDisplay } from '../../../src/utils/projectInsights';
 
 const EXPENSE_CATEGORY_OPTIONS: { label: string; value: ExpenseCategory }[] = [
   { label: 'Materials', value: 'materials' },
@@ -117,7 +117,7 @@ function OverviewTab({ project }: { project: Project }) {
       <SectionTitle title="Profit detail view" subtitle="A simple explanation of whether this job is still on plan." />
       <View style={styles.profitPanel}>
         <View><Text style={styles.panelLabel}>{t(profitDisplay.isActual ? 'Current margin' : 'Projected margin')}</Text><Text style={styles.marginValue}>{marginText}</Text></View>
-        <View style={styles.panelCopy}><Text style={styles.panelTitle}>{t(getProfitStory(project))}</Text><Text style={styles.muted}>{t(profitDisplay.isActual ? 'Contract value minus actual expenses. Budget variance updates as expenses are recorded.' : 'Contract value minus budgeted cost. Actual profit becomes available after expenses are recorded.')}</Text></View>
+        <View style={styles.panelCopy}><Text style={styles.panelTitle}>{getProfitStory(project, t)}</Text><Text style={styles.muted}>{t(profitDisplay.isActual ? 'Contract value minus actual expenses. Budget variance updates as expenses are recorded.' : 'Contract value minus budgeted cost. Actual profit becomes available after expenses are recorded.')}</Text></View>
       </View>
       <View style={styles.detailGrid}>
         <Detail label="Client" value={translateCanonical(project.client?.name || t('N/A'))} />
@@ -214,7 +214,7 @@ function ReportPreview({ project }: { project: Project }) {
         <Text style={styles.reportProject}>{translateCanonical(project.name)}</Text>
         <Text style={styles.reportClient}>{translateCanonical(project.client?.name || t('No client'))} • {t(getProjectStatusLabel(project.status))}</Text>
         <View style={styles.reportGrid}><ReportMetric label="Contract" value={financials.contract_value} /><ReportMetric label="Budget" value={financials.budgeted_cost} /><ReportMetric label="Actual cost" value={financials.actual_cost} /><ReportMetric label={profitDisplay.isActual ? 'Actual profit' : 'Projected profit'} value={profitDisplay.profit} /></View>
-        <View style={styles.reportNote}><Text style={styles.reportNoteTitle}>{t('Owner summary')}</Text><Text style={styles.reportNoteText}>{t(getProfitStory(project))} {t('This preview is designed to become the printable report/PDF styling in Phase 3.')}</Text></View>
+        <View style={styles.reportNote}><Text style={styles.reportNoteTitle}>{t('Owner summary')}</Text><Text style={styles.reportNoteText}>{getProfitStory(project, t)} {t('This preview is designed to become the printable report/PDF styling in Phase 3.')}</Text></View>
       </View>
     </View>
   );
@@ -226,7 +226,11 @@ function ReportMetric({ label, value }: { label: string; value: number | null })
 function getProjectFinancials(project: Project): ProjectFinancials { return project.financials || { contract_value: project.contract_value ?? null, budgeted_cost: project.budget ?? null, actual_cost: 0, planned_profit: null, actual_profit: null, cost_variance: null, actual_margin: null, expense_count: 0 }; }
 function formatExpenseCategory(category: ExpenseCategory) { return EXPENSE_CATEGORY_OPTIONS.find((option) => option.value === category)?.label || category.replace('_', ' '); }
 function statusTone(status: string): 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'purple' { if (status === 'completed') return 'success'; if (status === 'quoted' || status === 'inquired') return 'warning'; if (status === 'on_hold' || status === 'cancelled') return 'danger'; if (status === 'in_progress') return 'info'; if (status === 'approved') return 'purple'; return 'neutral'; }
-function getProfitStory(project: Project) { const financials = getProjectFinancials(project); const display = getStageAwareFinancialDisplay(project); const profit = display.profit ?? 0; const variance = financials.cost_variance ?? 0; if (!display.isActual) return 'This project is still at quote stage, so profit is projected from the budget.'; if (profit < 0) return 'This project is currently losing money.'; if (variance < 0) return 'Profit is positive, but spending is above budget.'; return 'This project is currently profitable and inside the demo control range.'; }
+function getProfitStory(project: Project, t: (key: string) => string) {
+  const quote = project.status === 'quoted' && getStageAwareFinancialDisplay(project).profit != null
+    ? t('This project is still at quote stage, so profit is projected from the budget.') : '';
+  return [quote, warningText(project, t)].filter(Boolean).join(' ') || t(getJobHealth(project).reason);
+}
 
 const styles = StyleSheet.create({
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: config.theme.background },

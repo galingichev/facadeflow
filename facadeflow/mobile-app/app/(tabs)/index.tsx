@@ -5,7 +5,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { config, getApiUrl } from '../../src/lib/config/index';
 import { formatCurrency, formatDate, getProjectStatusLabel } from '../../src/utils';
 import { translateCanonical } from '../../src/utils/i18nUtils';
-import { formatMarginPercent, getBudgetProgress, getJobHealth, getLastExpense, getPaymentReadiness, getStageAwareFinancialDisplay } from '../../src/utils/projectInsights';
+import { formatMarginPercent, getBudgetProgress, getJobHealth, warningText, getLastExpense, getPaymentReadiness, getStageAwareFinancialDisplay } from '../../src/utils/projectInsights';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { LanguageSelector } from '../../components/LanguageSelector';
@@ -187,6 +187,7 @@ export default function DashboardScreen() {
               <FinanceRow label={t('Actual cost')} value={money(primaryReportProject?.financials?.actual_cost)} />
               {primaryReportProject ? <FinanceRow label={t(getStageAwareFinancialDisplay(primaryReportProject).label)} value={formatProfitDisplay(primaryReportProject)} /> : <FinanceRow label={t('Actual profit / margin')} value={`${money(summary?.total_actual_profit)} • ${formatMarginPercent(summary?.actual_margin)}`} />}
               {primaryReportProject ? <StatusPill label={getPaymentReadiness(primaryReportProject).label} tone={getPaymentReadiness(primaryReportProject).tone} /> : null}
+              {primaryReportProject && <Text style={styles.riskReason}>{warningText(primaryReportProject, t)}</Text>}
               <View style={styles.reportFooter}><Text style={styles.reportFooterText}>{t('Notes / next action: verify latest site costs, then send the owner-ready progress claim.')}</Text></View>
             </View>
           </Card>
@@ -243,10 +244,10 @@ function formatProfitDisplay(project: Project) {
 function statusTone(status: string): 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'purple' { if (status === 'completed') return 'success'; if (status === 'quoted' || status === 'inquired') return 'warning'; if (status === 'on_hold' || status === 'cancelled') return 'danger'; if (status === 'in_progress') return 'info'; if (status === 'approved') return 'purple'; return 'neutral'; }
 function getOwnerBriefing(projects: Project[], summary: DashboardSummary | null, t: (text: string) => string) {
   const healthRows = projects.map((project) => ({ project, health: getJobHealth(project) }));
-  const riskCount = healthRows.filter(({ health }) => health.tone === 'danger' || health.label === 'Low margin').length;
+  const riskCount = healthRows.filter(({ health }) => health.tone === 'danger' || health.tone === 'warning').length;
   const claimReady = projects.filter((project) => getPaymentReadiness(project).label === 'Ready for progress claim').length;
   const recentTotal = getRecentExpenses(projects).reduce((sum, expense) => sum + expense.amount, 0);
-  const nextRisk = healthRows.find(({ health }) => health.tone === 'danger' || health.label === 'Low margin');
+  const nextRisk = healthRows.find(({ health }) => health.tone === 'danger' || health.tone === 'warning');
   return [
     { title: 'Job Health', copy: riskCount > 0 ? `${riskCount} ${t(riskCount === 1 ? 'project needs owner review.' : 'projects need owner review.')}` : 'All active demo jobs look controlled.', icon: riskCount > 0 ? 'warning' : 'verified', color: riskCount > 0 ? config.theme.warning : config.theme.success },
     { title: 'Payment readiness', copy: claimReady > 0 ? `${claimReady} ${t(claimReady === 1 ? 'job ready for progress claim.' : 'jobs ready for progress claim.')}` : 'No progress claim is ready yet.', icon: 'request-quote', color: claimReady > 0 ? config.theme.success : config.theme.textMuted },
@@ -255,15 +256,11 @@ function getOwnerBriefing(projects: Project[], summary: DashboardSummary | null,
   ];
 }
 function getAtRiskProjects(projects: Project[], t: (text: string) => string): RiskProject[] {
-  return projects.map((project) => {
-    const f = project.financials;
-    const variance = f?.cost_variance ?? null;
-    const margin = f?.actual_margin ?? null;
-    if (project.status === 'on_hold' || project.status === 'cancelled') return { project, reason: 'Paused or cancelled status needs attention.', tone: 'danger' as const };
-    if (variance != null && variance < 0) return { project, reason: `${formatCurrency(Math.abs(variance))} ${t('over budget.')}`, tone: 'danger' as const };
-    if (margin != null && margin < 0.18) return { project, reason: project.description || `${t('Margin at')} ${formatMargin(margin)}; ${t('review pricing or expenses.')}`, tone: 'warning' as const };
-    return null;
-  }).filter(Boolean).slice(0, 3) as RiskProject[];
+  return projects.flatMap<RiskProject>(project => {
+    const { tone } = getJobHealth(project);
+    if (tone !== 'warning' && tone !== 'danger') return [];
+    return [{ project, tone, reason: warningText(project, t) }];
+  });
 }
 function getRecentExpenses(projects: Project[]): RecentExpense[] {
   return projects.flatMap((project) => (project.expenses || []).map((expense) => ({ ...expense, projectName: project.name, clientName: project.client?.name }))).sort((a, b) => new Date(b.expense_date).getTime() - new Date(a.expense_date).getTime()).slice(0, 5);

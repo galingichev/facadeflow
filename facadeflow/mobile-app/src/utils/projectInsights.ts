@@ -29,37 +29,46 @@ export const getIndustryStageLabel = (status: string): string => {
   return labels[status] || status;
 };
 
-export const getJobHealth = (project: Project): JobHealth => {
-  const financials = project.financials;
-  const budget = financials?.budgeted_cost ?? project.budget ?? null;
-  const contract = financials?.contract_value ?? project.contract_value ?? null;
-  const actualCost = financials?.actual_cost ?? 0;
-  const expenseCount = financials?.expense_count ?? project.expenses?.length ?? 0;
-  const displayFinancials = getStageAwareFinancialDisplay(project);
-  const actualProfit = financials?.actual_profit ?? (contract == null || expenseCount === 0 ? null : contract - actualCost);
-  const margin = displayFinancials.margin;
-  const variance = financials?.cost_variance ?? (budget == null ? null : budget - actualCost);
-
-  if (budget == null || budget <= 0) {
-    return { label: 'Missing budget', tone: 'warning', reason: 'Add budget to see margin risk.' };
+export function getWarnings(project: Project): JobHealth[] {
+  const f = project.financials;
+  const budget = f?.budgeted_cost ?? project.budget;
+  const contract = f?.contract_value ?? project.contract_value;
+  const cost = f?.actual_cost;
+  const recorded = cost != null && (cost > 0 || (f?.expense_count ?? 0) > 0);
+  const display = getStageAwareFinancialDisplay(project);
+  const warnings: JobHealth[] = [];
+  if (recorded && contract != null && cost > contract) {
+    warnings.push(project.status === 'completed'
+      ? { label: 'Completed but unprofitable', tone: 'danger', reason: 'Finished job closed below zero profit.' }
+      : { label: 'Loss', tone: 'danger', reason: 'This project is currently losing money.' });
+  } else if (display.profit != null && display.profit < 0) {
+    warnings.push({ label: 'Projected loss', tone: 'danger', reason: 'Budget exceeds contract value.' });
   }
-  if (expenseCount === 0 && project.status !== 'draft' && project.status !== 'inquired' && project.status !== 'quoted') {
-    return { label: 'No expenses yet', tone: 'info', reason: 'Approved job has no costs recorded.' };
+  if (getBudgetProgress(project).overrun) {
+    warnings.push({ label: 'Over budget', tone: 'danger', reason: 'Actual cost is above budget.' });
   }
-  if (project.status === 'completed' && actualProfit != null && actualProfit < 0) {
-    return { label: 'Completed but unprofitable', tone: 'danger', reason: 'Finished job closed below zero profit.' };
+  const currentMargin = recorded && contract != null && contract > 0 ? (contract - cost) / contract : null;
+  if ([display.margin, currentMargin].some(value => value != null && value >= 0 && value < 0.18)) {
+    warnings.push({ label: 'Low margin', tone: 'warning', reason: 'Margin is below the demo target.' });
   }
-  if (variance != null && variance < 0) {
-    return { label: 'Over budget', tone: 'danger', reason: 'Actual cost is above budget.' };
-  }
-  if (margin != null && margin < 0.18) {
-    return { label: 'Low margin', tone: 'warning', reason: 'Margin is below the demo target.' };
-  }
+  if (budget == null) warnings.push({ label: 'Missing budget', tone: 'warning', reason: 'Add budget to see margin risk.' });
+  if (contract == null) warnings.push({ label: 'Missing contract', tone: 'warning', reason: 'Add the contract value.' });
   if (project.status === 'on_hold' || project.status === 'cancelled') {
-    return { label: 'Watch', tone: 'warning', reason: 'Status needs owner follow-up.' };
+    warnings.push({ label: 'Watch', tone: 'warning', reason: 'Status needs owner follow-up.' });
   }
-  return { label: 'Healthy', tone: 'success', reason: 'Budget, costs and margin are under control.' };
-};
+  if (!recorded && ['approved', 'in_progress', 'completed'].includes(project.status)) {
+    warnings.push({ label: 'No expenses yet', tone: project.status === 'completed' ? 'warning' : 'info', reason: 'No expenses recorded yet.' });
+  }
+  return warnings;
+}
+
+export function getJobHealth(project: Project): JobHealth {
+  return getWarnings(project)[0] ?? { label: 'Healthy', tone: 'success', reason: 'Budget, costs and margin are under control.' };
+}
+
+export function warningText(project: Project, t: (key: string) => string) {
+  return getWarnings(project).map(w => t(w.label) + ': ' + t(w.reason)).join(' • ');
+}
 
 export const getStageAwareFinancialDisplay = (project: Project): StageAwareFinancialDisplay => {
   const financials = project.financials;
@@ -88,7 +97,7 @@ export const getStageAwareFinancialDisplay = (project: Project): StageAwareFinan
 export const getPaymentReadiness = (project: Project): { label: string; tone: InsightTone } => {
   const health = getJobHealth(project);
   if (health.label === 'Missing budget') return { label: 'Missing budget', tone: 'warning' };
-  if (health.tone === 'danger' || health.label === 'Low margin') return { label: 'Check costs before invoicing', tone: 'warning' };
+  if (health.tone === 'danger' || health.tone === 'warning') return { label: 'Check costs before invoicing', tone: 'warning' };
   if (project.status === 'completed') return { label: 'Ready for final invoice', tone: 'success' };
   if (project.status === 'in_progress' || project.status === 'approved') return { label: 'Ready for progress claim', tone: 'success' };
   return { label: 'Review after quote approval', tone: 'info' };

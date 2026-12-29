@@ -19,3 +19,17 @@ test('FAC-28 cap the bar only; zero budget has no ratio', () => {
   assert.equal(progress(9000, undefined).percent, null);
   assert.equal(progress(9000, 0).percent, 0);
 });
+
+import { getJobHealth, warningText } from '../src/utils/projectInsights.ts';
+
+test('FAC-29 warn at 15%, keep concurrent losses and overruns visible', () => {
+  const job = (actual_cost, budget = 90, status = 'completed') => ({
+    status, budget, contract_value: 100, financials: {actual_cost, expense_count: actual_cost ? 1 : 0}
+  });
+  assert.equal(getJobHealth(job(85)).label, 'Low margin');
+  assert.equal(getJobHealth(job(82)).label, 'Healthy');
+  assert.equal(getJobHealth(job(0, 85, 'approved')).label, 'Low margin');
+  assert.match(warningText(job(110), x => x), /unprofitable.*Over budget/);
+  assert.equal(getJobHealth(job(110, null, 'in_progress')).label, 'Loss');
+  assert.notEqual(getJobHealth(job(0)).label, 'Healthy');
+});
