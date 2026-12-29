@@ -2,7 +2,7 @@ BEGIN;
 \i 001_initial_schema.sql
 \i 20260423184623_create_coordination_tables.sql
 \i 20260514150000_add_project_financial_tracking.sql
-INSERT INTO auth.users VALUES(gen_random_uuid());
+INSERT INTO auth.users(id) VALUES(gen_random_uuid());
 INSERT INTO public.users(id,name) SELECT id,'Test' FROM auth.users;
 INSERT INTO clients(name) VALUES('Sample');
 INSERT INTO projects(client_id,name,address,created_by,budget,contract_value) SELECT c.id,'Test','{}',u.id,9000,10000 FROM clients c CROSS JOIN public.users u;
