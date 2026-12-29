@@ -61,3 +61,19 @@ test('FAC-31 active forecasts require estimates, including explicit zero', () =>
     assert.equal(getForecast({...job,status}),null);
   }
 });
+
+import { getReview } from '../src/utils/projectInsights.ts';
+test('FAC-32 restore planned euros, never margin or negative adjustments', () => {
+  assert.equal(getReview(job).amount,500);
+  assert.equal(getReview({...job,estimated_remaining_cost:1500.13}).amount,1000.13);
+  assert.equal(getReview({...job,estimated_remaining_cost:0}).amount,0);
+  assert.equal(getReview({...job,budget:null}).amount,null);
+  for (const status of ['completed','quoted','cancelled','on_hold','draft']) assert.equal(getReview({...job,status}),null);
+});
+test('FAC-32 missing estimate exposes only known overspend', () => {
+  const missing = {...job,estimated_remaining_cost:null};
+  assert.equal(getReview(missing).amount,null);
+  const review = getReview({...missing,budget:8000});
+  assert.equal(review.amount,500);
+  assert.match(review.label,/at least/);
+});

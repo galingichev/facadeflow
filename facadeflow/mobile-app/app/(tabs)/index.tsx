@@ -5,7 +5,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { config, getApiUrl } from '../../src/lib/config/index';
 import { formatCurrency, formatDate, getProjectStatusLabel } from '../../src/utils';
 import { translateCanonical } from '../../src/utils/i18nUtils';
-import { formatMarginPercent, getBudgetProgress, getJobHealth, warningText, getLastExpense, getPaymentReadiness, getStageAwareFinancialDisplay } from '../../src/utils/projectInsights';
+import { formatMarginPercent, getBudgetProgress, reviewText, getJobHealth, warningText, getLastExpense, getPaymentReadiness, getStageAwareFinancialDisplay } from '../../src/utils/projectInsights';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { LanguageSelector } from '../../components/LanguageSelector';
@@ -144,6 +144,12 @@ export default function DashboardScreen() {
               <FinanceRow label={t('Budget plan margin')} value={formatMargin(summary?.projected_margin)} />
               <FinanceRow label={t('Completed contracts with costs')} value={money(summary?.completed_contract_value)} />
               <FinanceRow label={t('Completed costs')} value={money(summary?.completed_actual_cost)} />
+              {projects.map(project => {
+                const advice = reviewText(project, t, n => formatCurrency(n, 'EUR'));
+                return advice ? <Text key={project.id} style={styles.riskReason}>
+                  {translateCanonical(project.name)} · {formatProfitDisplay(project)} — {advice}
+                </Text> : null;
+              })}
               <FinanceRow label={t('Revenue pipeline')} value={money(summary?.revenue_pipeline)} />
             </View>
           </Card>
@@ -174,7 +180,7 @@ export default function DashboardScreen() {
           </Card>
 
           <Card style={styles.workflowCard} padding="large">
-            <SectionTitle title="Report preview" subtitle="Client-facing snapshot with the next financial action." />
+            <SectionTitle title="Report preview" subtitle="Internal owner summary" />
             <View style={styles.reportPreview}>
               <View style={styles.reportHeader}>
                 <FacadeFlowMark size={30} />
@@ -189,7 +195,7 @@ export default function DashboardScreen() {
               {primaryReportProject ? <FinanceRow label={t(getStageAwareFinancialDisplay(primaryReportProject).label)} value={formatProfitDisplay(primaryReportProject)} /> : <FinanceRow label={t('Actual profit / margin')} value={`${money(summary?.total_actual_profit)} • ${formatMarginPercent(summary?.actual_margin)}`} />}
               {primaryReportProject ? <StatusPill label={getPaymentReadiness(primaryReportProject).label} tone={getPaymentReadiness(primaryReportProject).tone} /> : null}
               {primaryReportProject && <Text style={styles.riskReason}>{warningText(primaryReportProject, t)}</Text>}
-              <View style={styles.reportFooter}><Text style={styles.reportFooterText}>{t('Notes / next action: verify latest site costs, then send the owner-ready progress claim.')}</Text></View>
+              <View style={styles.reportFooter}><Text style={styles.reportFooterText}>{primaryReportProject && reviewText(primaryReportProject, t, n => formatCurrency(n, 'EUR'))}</Text></View>
             </View>
           </Card>
         </View>

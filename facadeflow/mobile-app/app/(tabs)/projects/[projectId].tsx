@@ -16,7 +16,7 @@ import type { ExpenseCategory, Project, ProjectExpense, ProjectFinancials } from
 import { formatCurrency, formatDate, getProjectStatusLabel } from '../../../src/utils';
 import { useI18n } from '../../../src/i18n';
 import { translateCanonical } from '../../../src/utils/i18nUtils';
-import { getForecast, getJobHealth, warningText, formatMarginPercent, getStageAwareFinancialDisplay } from '../../../src/utils/projectInsights';
+import { getForecast, reviewText, getJobHealth, warningText, formatMarginPercent, getStageAwareFinancialDisplay } from '../../../src/utils/projectInsights';
 
 const EXPENSE_CATEGORY_OPTIONS: { label: string; value: ExpenseCategory }[] = [
   { label: 'Materials', value: 'materials' },
@@ -224,9 +224,11 @@ function ExpensesTab({ project }: { project: Project }) {
 }
 
 function Forecast({ project }: { project: Project }) {
+  const { t } = useI18n();
   const forecast = getForecast(project);
   if (!forecast) return null;
   return <View style={styles.detailGrid}>
+    <Text style={styles.reportNoteText}>{reviewText(project, t, n => formatCurrency(n, 'EUR'))}</Text>
     <Detail label="Budget plan profit" value={project.financials?.planned_profit == null ? '—' : formatCurrency(project.financials.planned_profit)} />
     <Detail label="Estimated remaining cost" value={forecast.remaining == null ? '—' : formatCurrency(forecast.remaining)} />
     <Detail label="Forecast final cost" value={forecast.cost == null ? '—' : formatCurrency(forecast.cost)} />

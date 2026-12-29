@@ -41,6 +41,31 @@ export function getForecast(project: Project) {
   return { remaining, cost, profit, margin };
 }
 
+export function getReview(project: Project) {
+  const forecast = getForecast(project);
+  if (!forecast) return null;
+  const budget = project.financials?.budgeted_cost ?? project.budget;
+  const contract = project.financials?.contract_value ?? project.contract_value;
+  const cost = forecast.cost ?? project.financials?.actual_cost;
+  if (budget == null || contract == null || cost == null) return { label: 'Review needs contract, budget and spend.', amount: null };
+  // Restoring planned profit in euros does not require grossing up for margin.
+  const gap = Math.max(0, Math.round(cost * 100) - Math.round(budget * 100)) / 100;
+  if (forecast.cost == null) {
+    return gap > 0
+      ? { label: 'Estimate missing. Review an addendum of at least', amount: gap }
+      : { label: 'Enter remaining cost before reviewing an addendum.', amount: null };
+  }
+  return gap > 0
+    ? { label: 'To keep planned profit in EUR, consider an addendum of', amount: gap }
+    : { label: 'No addendum needed for planned profit.', amount: 0 };
+}
+
+export function reviewText(project: Project, t: (key: string) => string, money: (n: number) => string) {
+  const review = getReview(project);
+  if (!review) return '';
+  return [t(review.label), review.amount ? money(review.amount) : '', t('Advice only. No changes made.')].filter(Boolean).join(' ');
+}
+
 export function getWarnings(project: Project): JobHealth[] {
   const f = project.financials;
   const budget = f?.budgeted_cost ?? project.budget;
