@@ -77,3 +77,20 @@ test('FAC-32 missing estimate exposes only known overspend', () => {
   assert.equal(review.amount,500);
   assert.match(review.label,/at least/);
 });
+
+import { a4Pdf, wrapName } from '../src/utils/ownerPdf.ts';
+test('FAC-33 long unbroken Cyrillic names wrap without truncation', () => {
+  const name = 'ДългоИме'.repeat(35);
+  const lines = wrapName(name, s => s.length <= 31);
+  assert(lines.every(s => s.length <= 31));
+  assert.equal(lines.join(''),name);
+});
+test('FAC-33 one A4 page, binary-safe xref and inert text', async () => {
+  const blob = a4Pdf(Uint8Array.of(255,216,255,217), ['Отчет ) /JavaScript (']);
+  const pdf = Buffer.from(await blob.arrayBuffer()).toString('latin1');
+  assert.equal(blob.type,'application/pdf');
+  assert.match(pdf,/Count 1 .*MediaBox \[0 0 595.28 841.89\]/s);
+  assert.match(pdf,/FEFF041e0442/);
+  assert.doesNotMatch(pdf,/JavaScript/);
+  assert.equal(pdf.indexOf('xref'),Number(pdf.match(/startxref\n(\d+)/)[1]));
+});

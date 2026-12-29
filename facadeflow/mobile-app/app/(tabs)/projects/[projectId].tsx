@@ -13,6 +13,7 @@ import { useProjectsStore } from '../../../src/stores/projectsStore';
 import { projectsApi } from '../../../src/api/endpoints';
 import { DemoPage, FacadeFlowMark, SectionTitle, StatusPill } from '../../../components/ui/DemoShell';
 import type { ExpenseCategory, Project, ProjectExpense, ProjectFinancials } from '../../../src/types';
+import { downloadOwnerPdf } from '../../../src/utils/ownerPdf';
 import { formatCurrency, formatDate, getProjectStatusLabel } from '../../../src/utils';
 import { useI18n } from '../../../src/i18n';
 import { translateCanonical } from '../../../src/utils/i18nUtils';
@@ -237,19 +238,47 @@ function Forecast({ project }: { project: Project }) {
 }
 
 function ReportPreview({ project }: { project: Project }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  function download() {
+    const locale = language === 'bg' ? 'bg-BG' : 'en-IE';
+    const eur = (n: number | null) => n == null ? '—' :
+      n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' EUR';
+    const forecast = getForecast(project);
+    const rows: [string, string][] = [
+      [t('Contract'), eur(financials.contract_value)],
+      [t('Budget'), eur(financials.budgeted_cost)],
+      [t('Actual cost'), eur(financials.actual_cost)],
+    ];
+    if (forecast) rows.push(
+      [t('Budget plan profit'), eur(financials.planned_profit)],
+      [t('Estimated remaining cost'), eur(forecast.remaining)],
+      [t('Forecast final cost'), eur(forecast.cost)],
+    );
+    rows.push([t(profitDisplay.label), eur(profitDisplay.profit) + ' / ' +
+      formatMarginPercent(profitDisplay.margin).replace('.', language === 'bg' ? ',' : '.')]);
+    downloadOwnerPdf({
+      title: t('Internal owner summary'),
+      project: translateCanonical(project.name),
+      client: translateCanonical(project.client?.name || t('No client')),
+      dateStage: new Date().toLocaleDateString(locale) + '   /   ' + getProjectStatusLabel(project.status),
+      rows,
+      advice: reviewText(project, t, eur) || t(project.status === 'completed'
+        ? 'Check recorded costs before closing.' : 'No active contract review.'),
+    });
+  }
   const financials = getProjectFinancials(project);
   const profitDisplay = getStageAwareFinancialDisplay(project);
   return (
     <View style={styles.sectionStack}>
-      <SectionTitle title="Report preview" subtitle="Brand-polished one-page PDF/report style for the client conversation." />
+      <SectionTitle title="Report preview" subtitle="Internal owner summary" />
+      {Platform.OS === 'web' && <Button title={t('Download owner PDF')} onPress={download} />}
       <View style={styles.reportPage}>
         <View style={styles.reportHeader}><FacadeFlowMark size={38} /><View><Text style={styles.reportBrand}>FacadeFlow</Text><Text style={styles.reportSubtitle}>{t('Project Profit Report')}</Text></View></View>
         <Text style={styles.reportProject}>{translateCanonical(project.name)}</Text>
         <Text style={styles.reportClient}>{translateCanonical(project.client?.name || t('No client'))} • {t(getProjectStatusLabel(project.status))}</Text>
         <View style={styles.reportGrid}><ReportMetric label="Contract" value={financials.contract_value} /><ReportMetric label="Budget" value={financials.budgeted_cost} /><ReportMetric label="Actual cost" value={financials.actual_cost} /><ReportMetric label={project.status === 'completed' ? 'Actual profit' : getForecast(project) ? 'Forecast profit' : 'Projected profit'} value={profitDisplay.profit} /></View>
         <Forecast project={project} />
-        <View style={styles.reportNote}><Text style={styles.reportNoteTitle}>{t('Owner summary')}</Text><Text style={styles.reportNoteText}>{getProfitStory(project, t)} {t('This preview is designed to become the printable report/PDF styling in Phase 3.')}</Text></View>
+        <View style={styles.reportNote}><Text style={styles.reportNoteTitle}>{t('Owner summary')}</Text><Text style={styles.reportNoteText}>{getProfitStory(project, t)}</Text></View>
       </View>
     </View>
   );
