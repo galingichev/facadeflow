@@ -69,7 +69,10 @@ export const getStageAwareFinancialDisplay = (project: Project): StageAwareFinan
   const expenseCount = financials?.expense_count ?? project.expenses?.length ?? 0;
   const hasActualExpenses = expenseCount > 0 || actualCost > 0;
 
-  if (hasActualExpenses) {
+  if (project.status === 'completed' && (!hasActualExpenses || financials?.actual_cost == null)) {
+    return { label: 'Actual profit unavailable', profit: null, margin: null, isActual: false };
+  }
+  if (project.status === 'completed') {
     const profit = financials?.actual_profit ?? (contract == null ? null : contract - actualCost);
     const margin = financials?.actual_margin ?? (profit == null || contract == null || contract <= 0 ? null : profit / contract);
     return { label: 'Actual profit / margin', profit, margin, isActual: true };

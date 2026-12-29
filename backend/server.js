@@ -1,3 +1,4 @@
+const summarize = require('./services/dashboard');
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
@@ -107,50 +108,11 @@ const sendDashboardSummary = async (req, res) => {
       );
     });
 
-    const totals = projects.reduce((summary, project) => {
-      const financials = project.financials || {};
-
-      summary.contractValue += financials.contract_value || 0;
-      summary.budgetedCost += financials.budgeted_cost || 0;
-      summary.actualCost += financials.actual_cost || 0;
-      summary.expenseCount += financials.expense_count || 0;
-
-      if (financials.actual_profit !== null && financials.actual_profit !== undefined) {
-        summary.actualProfit += financials.actual_profit;
-        if (financials.actual_profit < 0) summary.lossProjects += 1;
-        if (financials.actual_profit > 0) summary.profitableProjects += 1;
-      }
-
-      return summary;
-    }, {
-      contractValue: 0,
-      budgetedCost: 0,
-      actualCost: 0,
-      actualProfit: 0,
-      expenseCount: 0,
-      profitableProjects: 0,
-      lossProjects: 0,
-    });
-
-    const activeProjects = projects.filter((project) => project.status === 'in_progress').length;
-    const actualMargin = totals.contractValue > 0
-      ? totals.actualProfit / totals.contractValue
-      : null;
-
     res.json({
       data: {
-        active_projects: activeProjects,
+        ...summarize(projects),
         total_projects: projects.length,
         projects_with_financials: financialProjects.length,
-        total_contract_value: totals.contractValue,
-        total_budgeted_cost: totals.budgetedCost,
-        total_actual_cost: totals.actualCost,
-        total_actual_profit: totals.actualProfit,
-        actual_margin: actualMargin,
-        total_expenses: totals.expenseCount,
-        profitable_projects: totals.profitableProjects,
-        loss_projects: totals.lossProjects,
-        revenue_pipeline: totals.contractValue,
         overdue_tasks: 0,
         today_appointments: 0,
         estimates_sent_this_week: 0,

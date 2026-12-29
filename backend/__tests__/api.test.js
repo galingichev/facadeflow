@@ -224,3 +224,35 @@ describe('FacadeFlow backend API', () => {
     expect(projectsService.deleteProjectExpense).toHaveBeenCalledWith('project-1', 'expense-1', {});
   });
 });
+
+describe('FAC-26 dashboard cohorts', () => {
+  const job = (status, contract_value, budgeted_cost, actual_cost) => ({
+    status, financials: { contract_value, budgeted_cost, actual_cost, expense_count: actual_cost ? 1 : 0, actual_profit: contract_value - (actual_cost || 0) }
+  });
+  async function summary(...jobs) {
+    projectsService.getProjects.mockResolvedValueOnce(jobs);
+    return (await request(app).get('/api/dashboard/summary').expect(200)).body.data;
+  }
+  test('pipeline → signed → completed → cancelled', async () => {
+    const quote = job('quoted', 74000, 50000, 1000);
+    expect(await summary(quote, job('inquired', 28000))).toMatchObject({
+      inquiry_pipeline: 28000, quoted_pipeline: 74000, revenue_pipeline: 102000,
+      total_actual_profit: null, actual_margin: null, profitable_projects: 0, projected_profit: null
+    });
+    for (const status of ['approved', 'in_progress']) {
+      quote.status = status;
+      expect(await summary(quote, job(status, 100000))).toMatchObject({
+        projected_profit: 24000, projected_margin: 24000 / 74000, total_actual_profit: null, revenue_pipeline: 0
+      });
+    }
+    quote.status = 'completed';
+    expect(await summary(quote)).toMatchObject({ total_actual_profit: 73000, projected_profit: null });
+    quote.status = 'cancelled';
+    expect((await summary(quote)).total_actual_profit).toBeNull();
+  });
+  test('only matched completed revenue, including losses', async () => {
+    expect(await summary(job('completed',100,80,120), job('completed',200,null,190),
+      job('completed',900,500,0), job('completed',null,500,20), job('approved',10,20)))
+      .toMatchObject({ total_actual_profit:-10, actual_margin:-10/300, loss_projects:1, profitable_projects:1, projected_profit:-10 });
+  });
+});

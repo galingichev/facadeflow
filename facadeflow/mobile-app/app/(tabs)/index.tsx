@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { config, getApiUrl } from '../../src/lib/config/index';
 import { formatCurrency, formatDate, getProjectStatusLabel } from '../../src/utils';
@@ -61,9 +61,9 @@ export default function DashboardScreen() {
     }
   }, [t]);
 
-  useEffect(() => { setLoading(true); handleFetch(); }, [handleFetch]);
+  useFocusEffect(useCallback(() => { setLoading(true); handleFetch(); }, [handleFetch]));
 
-  const actualProfit = summary?.total_actual_profit ?? 0;
+  const actualProfit = summary?.total_actual_profit;
   const margin = summary?.actual_margin;
   const topProjects = useMemo(() => projects.slice(0, 4), [projects]);
   const atRiskProjects = useMemo(() => getAtRiskProjects(projects, t), [projects, t]);
@@ -71,10 +71,10 @@ export default function DashboardScreen() {
   const ownerBriefing = useMemo(() => getOwnerBriefing(projects, summary, t), [projects, summary, t]);
   const primaryReportProject = useMemo(() => projects.find((project) => project.status === 'in_progress') || projects[0], [projects]);
   const quickStats = [
-    { label: t('Contract value'), value: formatCurrency(summary?.total_contract_value ?? 0), icon: 'payments', tone: config.theme.primaryHover },
-    { label: t('Budgeted cost'), value: formatCurrency(summary?.total_budgeted_cost ?? 0), icon: 'account-balance-wallet', tone: '#60a5fa' },
-    { label: t('Actual cost'), value: formatCurrency(summary?.total_actual_cost ?? 0), icon: 'receipt-long', tone: config.theme.warning },
-    { label: t('Actual profit'), value: formatCurrency(actualProfit), icon: 'trending-up', tone: actualProfit < 0 ? config.theme.error : config.theme.success },
+    { label: t('Inquiry pipeline'), value: money(summary?.inquiry_pipeline), icon: 'payments', tone: config.theme.primaryHover },
+    { label: t('Quoted pipeline'), value: money(summary?.quoted_pipeline), icon: 'account-balance-wallet', tone: '#60a5fa' },
+    { label: t('Active projected profit'), value: money(summary?.projected_profit), icon: 'receipt-long', tone: config.theme.warning },
+    { label: t('Completed profit'), value: money(actualProfit), icon: 'trending-up', tone: actualProfit != null && actualProfit < 0 ? config.theme.error : config.theme.success },
   ];
 
   if (loading) {
@@ -132,14 +132,19 @@ export default function DashboardScreen() {
           <Card style={styles.snapshotCard} padding="large">
             <SectionTitle title="Profit Snapshot" subtitle="Dashboard summary: the client can understand portfolio health in under one minute." />
             <View style={styles.snapshotHero}>
-              <Text style={styles.snapshotLabel}>{t('Portfolio margin')}</Text>
+              <Text style={styles.snapshotLabel}>{t('Completed margin')}</Text>
               <Text style={styles.marginValue}>{formatMargin(margin)}</Text>
               <Text style={styles.muted}>{summary?.profitable_projects ?? 0} {t('profitable projects')} • {summary?.loss_projects ?? 0} {t('loss projects')} • {summary?.total_expenses ?? 0} {t('expenses')}</Text>
             </View>
             <View style={styles.financeRows}>
               <FinanceRow label={t('Projects with financials')} value={`${summary?.projects_with_financials ?? 0} ${t('of')} ${summary?.total_projects ?? 0}`} />
               <FinanceRow label={t('Active projects')} value={`${summary?.active_projects ?? 0}`} />
-              <FinanceRow label={t('Revenue pipeline')} value={formatCurrency(summary?.revenue_pipeline ?? 0)} />
+              <FinanceRow label={t('Active contracts')} value={money(summary?.total_contract_value)} />
+              <FinanceRow label={t('Active budgets')} value={money(summary?.total_budgeted_cost)} />
+              <FinanceRow label={t('Projected margin')} value={formatMargin(summary?.projected_margin)} />
+              <FinanceRow label={t('Completed contracts with costs')} value={money(summary?.completed_contract_value)} />
+              <FinanceRow label={t('Completed costs')} value={money(summary?.total_actual_cost)} />
+              <FinanceRow label={t('Revenue pipeline')} value={money(summary?.revenue_pipeline)} />
             </View>
           </Card>
 
@@ -177,10 +182,10 @@ export default function DashboardScreen() {
                   <Text style={styles.reportSub}>{translateCanonical(primaryReportProject?.name || t('Demo portfolio'))} • {translateCanonical(primaryReportProject?.client?.name || t('Demo client'))}</Text>
                 </View>
               </View>
-              <FinanceRow label={t('Contract value')} value={formatCurrency(primaryReportProject?.financials?.contract_value ?? primaryReportProject?.contract_value ?? summary?.total_contract_value ?? 0)} />
-              <FinanceRow label={t('Budgeted cost')} value={formatCurrency(primaryReportProject?.financials?.budgeted_cost ?? primaryReportProject?.budget ?? summary?.total_budgeted_cost ?? 0)} />
-              <FinanceRow label={t('Actual cost')} value={formatCurrency(primaryReportProject?.financials?.actual_cost ?? summary?.total_actual_cost ?? 0)} />
-              {primaryReportProject ? <FinanceRow label={t(getStageAwareFinancialDisplay(primaryReportProject).label)} value={formatProfitDisplay(primaryReportProject)} /> : <FinanceRow label={t('Actual profit / margin')} value={`${formatCurrency(summary?.total_actual_profit ?? 0)} • ${formatMarginPercent(summary?.actual_margin)}`} />}
+              <FinanceRow label={t('Contract value')} value={money(primaryReportProject?.financials?.contract_value ?? primaryReportProject?.contract_value)} />
+              <FinanceRow label={t('Budgeted cost')} value={money(primaryReportProject?.financials?.budgeted_cost ?? primaryReportProject?.budget)} />
+              <FinanceRow label={t('Actual cost')} value={money(primaryReportProject?.financials?.actual_cost)} />
+              {primaryReportProject ? <FinanceRow label={t(getStageAwareFinancialDisplay(primaryReportProject).label)} value={formatProfitDisplay(primaryReportProject)} /> : <FinanceRow label={t('Actual profit / margin')} value={`${money(summary?.total_actual_profit)} • ${formatMarginPercent(summary?.actual_margin)}`} />}
               {primaryReportProject ? <StatusPill label={getPaymentReadiness(primaryReportProject).label} tone={getPaymentReadiness(primaryReportProject).tone} /> : null}
               <View style={styles.reportFooter}><Text style={styles.reportFooterText}>{t('Notes / next action: verify latest site costs, then send the owner-ready progress claim.')}</Text></View>
             </View>
@@ -227,6 +232,7 @@ function ProjectPreview({ project, onPress }: { project: Project; onPress: () =>
   );
 }
 
+function money(value?: number | null) { return value == null ? "—" : formatCurrency(value); }
 function FinanceRow({ label, value }: { label: string; value: string }) { return <View style={styles.financeRow}><Text style={styles.financeLabel}>{label}</Text><Text style={styles.financeValue}>{value}</Text></View>; }
 function formatMargin(value: number | null | undefined) { return formatMarginPercent(value); }
 function formatProfitDisplay(project: Project) {
