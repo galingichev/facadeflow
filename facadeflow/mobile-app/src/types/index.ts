@@ -104,6 +104,9 @@ export interface DashboardSummary {
   quoted_pipeline: number | null;
   projected_profit: number | null;
   projected_margin: number | null;
+  active_contract_value: number | null;
+  active_budgeted_cost: number | null;
+  completed_actual_cost: number | null;
   completed_contract_value: number | null;
   active_projects: number;
   total_projects: number;

@@ -139,11 +139,11 @@ export default function DashboardScreen() {
             <View style={styles.financeRows}>
               <FinanceRow label={t('Projects with financials')} value={`${summary?.projects_with_financials ?? 0} ${t('of')} ${summary?.total_projects ?? 0}`} />
               <FinanceRow label={t('Active projects')} value={`${summary?.active_projects ?? 0}`} />
-              <FinanceRow label={t('Active contracts')} value={money(summary?.total_contract_value)} />
-              <FinanceRow label={t('Active budgets')} value={money(summary?.total_budgeted_cost)} />
+              <FinanceRow label={t('Active contracts')} value={money(summary?.active_contract_value)} />
+              <FinanceRow label={t('Active budgets')} value={money(summary?.active_budgeted_cost)} />
               <FinanceRow label={t('Projected margin')} value={formatMargin(summary?.projected_margin)} />
               <FinanceRow label={t('Completed contracts with costs')} value={money(summary?.completed_contract_value)} />
-              <FinanceRow label={t('Completed costs')} value={money(summary?.total_actual_cost)} />
+              <FinanceRow label={t('Completed costs')} value={money(summary?.completed_actual_cost)} />
               <FinanceRow label={t('Revenue pipeline')} value={money(summary?.revenue_pipeline)} />
             </View>
           </Card>

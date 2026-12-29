@@ -233,6 +233,16 @@ describe('FAC-26 dashboard cohorts', () => {
     projectsService.getProjects.mockResolvedValueOnce(jobs);
     return (await request(app).get('/api/dashboard/summary').expect(200)).body.data;
   }
+  test('portfolio totals stay separate from signed and completed amounts', async () => {
+    expect(await summary(job('quoted', 74000, 50000), job('inquired', 28000),
+      job('approved', 184000, 148600, 9000), job('completed', 36500, 20000, 20900)))
+      .toMatchObject({
+        total_contract_value: 322500, total_budgeted_cost: 218600, total_actual_cost: 29900,
+        active_contract_value: 184000, active_budgeted_cost: 148600, projected_profit: 35400,
+        completed_contract_value: 36500, completed_actual_cost: 20900,
+        total_actual_profit: 15600, actual_margin: 15600 / 36500,
+      });
+  });
   test('pipeline → signed → completed → cancelled', async () => {
     const quote = job('quoted', 74000, 50000, 1000);
     expect(await summary(quote, job('inquired', 28000))).toMatchObject({

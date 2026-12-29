@@ -15,6 +15,7 @@ function result(rows, costKey) {
 module.exports = function summarize(projects) {
   const stage = (...statuses) => projects.filter(p => statuses.includes(p.status)).map(p => p.financials || {});
   const pipeline = rows => rows.length ? sum(rows, 'contract_value') : 0;
+  const portfolio = projects.map(p => p.financials || {});
   const inquiries = stage('draft', 'inquired');
   const quotes = stage('quoted');
   const active = stage('approved', 'in_progress');
@@ -25,12 +26,16 @@ module.exports = function summarize(projects) {
     quoted_pipeline: pipeline(quotes),
     revenue_pipeline: pipeline([...inquiries, ...quotes]),
     active_projects: active.length,
-    total_contract_value: sum(active, 'contract_value'),
-    total_budgeted_cost: sum(active, 'budgeted_cost'),
+    // Portfolio totals are not the inputs to either margin.
+    total_contract_value: sum(portfolio, 'contract_value'),
+    total_budgeted_cost: sum(portfolio, 'budgeted_cost'),
+    total_actual_cost: sum(portfolio.filter(row => row.expense_count > 0), 'actual_cost'),
+    active_contract_value: sum(active, 'contract_value'),
+    active_budgeted_cost: sum(active, 'budgeted_cost'),
     projected_profit: forecast.profit,
     projected_margin: forecast.margin,
     completed_contract_value: actual.revenue,
-    total_actual_cost: actual.cost,
+    completed_actual_cost: actual.cost,
     total_actual_profit: actual.profit,
     actual_margin: actual.margin,
     total_expenses: projects.reduce((n, p) => n + (p.financials?.expense_count || 0), 0),
