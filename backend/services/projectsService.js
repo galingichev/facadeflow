@@ -129,13 +129,21 @@ function normalizeUpdateProjectPayload(projectData = {}) {
   return payload;
 }
 
+function parseMoney(value) {
+  if (typeof value !== 'string' && typeof value !== 'number') return NaN;
+  const raw = String(value).trim();
+  if (!/^\d+(?:[.,]\d{1,2})?$/.test(raw)) return NaN;
+  const amount = Number(raw.replace(',', '.'));
+  return amount < 1e10 ? amount : NaN;
+}
+
 function normalizeProjectFinancialFields(payload) {
   for (const field of ['contract_value', 'budget']) {
-    if (payload[field] === undefined || payload[field] === null || payload[field] === '') {
+    if (payload[field] === undefined || payload[field] === null) {
       continue;
     }
 
-    const amount = Number(payload[field]);
+    const amount = parseMoney(payload[field]);
     if (!Number.isFinite(amount) || amount < 0) {
       throw new ValidationError(`Project ${field} must be a non-negative number`);
     }
@@ -246,7 +254,7 @@ function normalizeExpensePayload(expenseData = {}, { isUpdate = false } = {}) {
   }
 
   if (!isUpdate || payload.amount !== undefined) {
-    const amount = Number(payload.amount);
+    const amount = parseMoney(payload.amount);
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new ValidationError('Expense amount must be greater than 0');
     }

@@ -140,6 +140,18 @@ function ExpensesTab({ project }: { project: Project }) {
   const [expenses, setExpenses] = React.useState<ProjectExpense[]>(project.expenses || []);
   const [category, setCategory] = React.useState<ExpenseCategory>('materials');
   const [description, setDescription] = React.useState('');
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const editExpense = (expense: ProjectExpense) => {
+    setEditingId(expense.id);
+    setCategory(expense.category as ExpenseCategory);
+    setDescription(expense.description);
+    setAmount(String(expense.amount));
+    setVendor(expense.vendor ?? '');
+    setExpenseDate(expense.expense_date);
+    setAmountError('');
+    setSuccessMessage('');
+    amountRef.current?.focus();
+  };
   const [amount, setAmount] = React.useState('');
   const [amountError, setAmountError] = React.useState('');
   const [vendor, setVendor] = React.useState('');
@@ -155,7 +167,7 @@ function ExpensesTab({ project }: { project: Project }) {
   const profitDisplay = getStageAwareFinancialDisplay(project);
   const loadExpenses = React.useCallback(async () => { setIsLoadingExpenses(true); try { setExpenses(await projectsApi.getExpenses(project.id)); } catch (error: any) { Alert.alert(t('Error'), t(error.response?.data?.error || 'Failed to fetch project expenses')); } finally { setIsLoadingExpenses(false); } }, [project.id, t]);
   React.useEffect(() => { if (project.expenses) setExpenses(project.expenses); else loadExpenses(); }, [loadExpenses, project.expenses]);
-  const resetForm = () => { setCategory('materials'); setDescription(''); setAmount(''); setAmountError(''); setVendor(''); setExpenseDate(new Date().toISOString().slice(0, 10)); };
+  const resetForm = () => { setEditingId(null); setCategory('materials'); setDescription(''); setAmount(''); setAmountError(''); setVendor(''); setExpenseDate(new Date().toISOString().slice(0, 10)); };
   const createExpense = async () => {
     const trimmedAmount = amount.trim();
     const parsedAmount = parseExpense(trimmedAmount);
@@ -166,12 +178,15 @@ function ExpensesTab({ project }: { project: Project }) {
     setAmountError('');
     setIsSavingExpense(true);
     try {
-      const createdExpense = await projectsApi.createExpense(project.id, { category, description: description.trim(), amount: parsedAmount, expense_date: expenseDate.trim(), vendor: vendor.trim() || undefined });
+      const payload = { category, description: description.trim(), amount: parsedAmount, expense_date: expenseDate.trim(), vendor: vendor.trim() || undefined };
+      const createdExpense = editingId
+        ? await projectsApi.updateExpense(project.id, editingId, payload)
+        : await projectsApi.createExpense(project.id, payload);
       setExpenses((current) => [createdExpense, ...current.filter((expense) => expense.id !== createdExpense.id)]);
       resetForm();
       const [, updatedProject] = await Promise.all([loadExpenses(), projectsApi.get(project.id)]);
       useProjectsStore.getState().setCurrentProject(updatedProject);
-      setSuccessMessage('Expense added. Project totals updated.');
+      setSuccessMessage(editingId ? 'Expense updated.' : 'Expense added. Project totals updated.');
     }
     catch (error: any) { Alert.alert(t('Error'), t(error.response?.data?.error || 'Failed to create project expense')); }
     finally { setIsSavingExpense(false); }
@@ -192,11 +207,16 @@ function ExpensesTab({ project }: { project: Project }) {
         <Input ref={vendorRef} label="Vendor" value={vendor} onChangeText={(value) => { setVendor(value); if (successMessage) setSuccessMessage(''); }} placeholder="Optional" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => expenseDateRef.current?.focus()} />
         <Input ref={expenseDateRef} label="Expense Date" value={expenseDate} onChangeText={(value) => { setExpenseDate(value); if (successMessage) setSuccessMessage(''); }} placeholder="YYYY-MM-DD" returnKeyType="done" onSubmitEditing={createExpense} />
         {successMessage ? <Text style={styles.successMessage}>{t(successMessage)}</Text> : null}
-        <Button title="Add Expense" variant="primary" loading={isSavingExpense} disabled={isSavingExpense} onPress={createExpense} fullWidth />
+        {editingId && <Button title="Cancel" variant="outline" onPress={resetForm} />}
+        <Button title={editingId ? 'Save expense' : 'Add Expense'} variant="primary" loading={isSavingExpense} disabled={isSavingExpense} onPress={createExpense} fullWidth />
       </View>
       <View style={styles.expenseListHeader}><Text style={styles.expenseListTitle}>{t('Recorded Expenses')}</Text><Text style={styles.expenseListCount}>{expenses.length}</Text></View>
       {isLoadingExpenses ? <ActivityIndicator size="small" color={config.theme.primary} /> : expenses.length === 0 ? <View style={styles.placeholder}><MaterialIcons name="receipt-long" size={48} color={config.theme.border} /><Text style={styles.placeholderText}>{t('No expenses yet')}</Text></View> : expenses.map((expense) => (
-        <View key={expense.id} style={styles.expenseRow}><View style={styles.expenseInfo}><Text style={styles.expenseDescription}>{translateCanonical(expense.description)}</Text><Text style={styles.expenseMeta}>{[t(formatExpenseCategory(expense.category)), formatDate(expense.expense_date, 'short'), translateCanonical(expense.vendor)].filter(Boolean).join(' - ')}</Text></View><View style={styles.expenseAmountBlock}><Text style={styles.expenseAmount}>{formatCurrency(expense.amount)}</Text><TouchableOpacity style={styles.expenseDeleteButton} onPress={() => deleteExpense(expense)} accessibilityRole="button" accessibilityLabel={`${t('Delete expense')} ${translateCanonical(expense.description)}`}><MaterialIcons name="delete-outline" size={20} color={config.theme.error} /></TouchableOpacity></View></View>
+        <View key={expense.id} style={styles.expenseRow}><View style={styles.expenseInfo}><Text style={styles.expenseDescription}>{translateCanonical(expense.description)}</Text><Text style={styles.expenseMeta}>{[t(formatExpenseCategory(expense.category)), formatDate(expense.expense_date, 'short'), translateCanonical(expense.vendor)].filter(Boolean).join(' - ')}</Text></View><View style={styles.expenseAmountBlock}><Text style={styles.expenseAmount}>{formatCurrency(expense.amount)}</Text>
+          <TouchableOpacity onPress={() => editExpense(expense)} accessibilityRole="button">
+            <Text style={{ color: config.theme.primaryHover }}>{t('Edit expense')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.expenseDeleteButton} onPress={() => deleteExpense(expense)} accessibilityRole="button" accessibilityLabel={`${t('Delete expense')} ${translateCanonical(expense.description)}`}><MaterialIcons name="delete-outline" size={20} color={config.theme.error} /></TouchableOpacity></View></View>
       ))}
     </View>
   );

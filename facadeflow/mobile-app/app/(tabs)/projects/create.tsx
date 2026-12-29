@@ -1,3 +1,4 @@
+import { parseMoney } from '../../../src/utils/money';
 import React, { useState } from 'react';
 import { View, Text, Button, StyleSheet, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -61,18 +62,18 @@ export default function CreateProjectScreen() {
       return;
     }
 
-    const parsedContractValue = contractValue.trim() ? Number(contractValue) : undefined;
-    const parsedBudget = budget.trim() ? Number(budget) : undefined;
+    const parsedContractValue = contractValue.trim() ? parseMoney(contractValue) : undefined;
+    const parsedBudget = budget.trim() ? parseMoney(budget) : undefined;
     const normalizedStartDate = startDate.trim();
     const normalizedEndDate = endDate.trim();
 
     if (
-      (parsedContractValue !== undefined && !Number.isFinite(parsedContractValue)) ||
-      (parsedBudget !== undefined && !Number.isFinite(parsedBudget))
+      (parsedContractValue === null) ||
+      (parsedBudget === null)
     ) {
       setErrors({
-        contractValue: parsedContractValue !== undefined && !Number.isFinite(parsedContractValue) ? 'Contract value must be a valid number.' : undefined,
-        budget: parsedBudget !== undefined && !Number.isFinite(parsedBudget) ? 'Budgeted cost must be a valid number.' : undefined,
+        contractValue: parsedContractValue === null ? 'Contract value must be a valid number.' : undefined,
+        budget: parsedBudget === null ? 'Budgeted cost must be a valid number.' : undefined,
       });
       return;
     }
@@ -175,7 +176,7 @@ export default function CreateProjectScreen() {
           clearFieldError('contractValue');
         }}
         placeholder="Total payable by client"
-        keyboardType="numeric"
+        keyboardType="decimal-pad" inputMode="decimal"
       />
 
       <Input
@@ -187,7 +188,7 @@ export default function CreateProjectScreen() {
           clearFieldError('budget');
         }}
         placeholder="Expected spend to complete"
-        keyboardType="numeric"
+        keyboardType="decimal-pad" inputMode="decimal"
       />
 
       {errors.submit ? <Text style={styles.formError}>{t(errors.submit)}</Text> : null}

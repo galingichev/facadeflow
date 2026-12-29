@@ -1,3 +1,5 @@
+import { parseMoney } from '../../../../src/utils/money';
+import { useI18n } from '../../../../src/i18n';
 import React, { useState, useEffect } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
 import { View, Text, TextInput, Button, StyleSheet, Alert, ActivityIndicator, TouchableOpacity, ScrollView } from 'react-native';
@@ -30,6 +32,7 @@ export default function EditProjectScreen() {
   const [clientId, setClientId] = useState('');
   const [status, setStatus] = useState<ProjectStatus>('draft');
   const [contractValue, setContractValue] = useState('');
+  const { t } = useI18n();
   const [budget, setBudget] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -64,16 +67,15 @@ export default function EditProjectScreen() {
       return;
     }
 
-    const parsedContractValue = contractValue.trim() ? Number(contractValue) : undefined;
-    const parsedBudget = budget.trim() ? Number(budget) : undefined;
+    const parsedContractValue = contractValue.trim() ? parseMoney(contractValue) : undefined;
+    const parsedBudget = budget.trim() ? parseMoney(budget) : undefined;
     const normalizedStartDate = startDate.trim();
     const normalizedEndDate = endDate.trim();
 
     if (
-      (parsedContractValue !== undefined && !Number.isFinite(parsedContractValue)) ||
-      (parsedBudget !== undefined && !Number.isFinite(parsedBudget))
+      (parsedContractValue === null) ||
+      (parsedBudget === null)
     ) {
-      Alert.alert('Error', 'Contract value and budgeted cost must be valid numbers');
       return;
     }
 
@@ -178,8 +180,11 @@ export default function EditProjectScreen() {
         onChangeText={setContractValue}
         placeholder="Total payable by client"
         placeholderTextColor={config.theme.textSecondary}
-        keyboardType="numeric"
+        keyboardType="decimal-pad" inputMode="decimal"
       />
+      {contractValue.trim() && parseMoney(contractValue) == null ? (
+        <Text style={{ color: config.theme.error }}>{t('Contract value must be a valid number.')}</Text>
+      ) : null}
 
       <Text style={styles.label}>Budgeted Cost</Text>
       <TextInput
@@ -188,8 +193,11 @@ export default function EditProjectScreen() {
         onChangeText={setBudget}
         placeholder="Expected spend to complete"
         placeholderTextColor={config.theme.textSecondary}
-        keyboardType="numeric"
+        keyboardType="decimal-pad" inputMode="decimal"
       />
+      {budget.trim() && parseMoney(budget) == null ? (
+        <Text style={{ color: config.theme.error }}>{t('Budgeted cost must be a valid number.')}</Text>
+      ) : null}
 
       <View style={{ height: 20 }} />
       <Button

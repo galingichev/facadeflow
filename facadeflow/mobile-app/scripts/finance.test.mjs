@@ -33,3 +33,17 @@ test('FAC-29 warn at 15%, keep concurrent losses and overruns visible', () => {
   assert.equal(getJobHealth(job(110, null, 'in_progress')).label, 'Loss');
   assert.notEqual(getJobHealth(job(0)).label, 'Healthy');
 });
+
+import { parseMoney } from '../src/utils/money.ts';
+
+test('FAC-30 validate the entire monetary field and preserve cents', () => {
+  for (const raw of ['12,34', '12.34']) {
+    assert.equal(parseMoney(raw), 12.34);
+    assert.equal(parseExpense(raw), 12.34);
+  }
+  assert.equal(parseMoney('0'), 0);
+  for (const raw of ['12.', '1,2.3', '1e3', '-1', '12.345', '12 34', '1,,2', '12x', '10000000000']) {
+    assert.equal(parseMoney(raw), null);
+    assert.equal(parseExpense(raw), null);
+  }
+});

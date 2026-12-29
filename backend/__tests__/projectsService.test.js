@@ -155,3 +155,24 @@ describe('projectsService', () => {
     });
   });
 });
+
+describe('FAC-30 strict write boundary', () => {
+  const service = require('../services/projectsService');
+  beforeEach(() => mockFrom.mockReset());
+  test.each(['1.234', '1e2', '1,2.3', '-25,50', true, [5]])('reject %j before writing', async amount => {
+    const invalid = { statusCode: 400 };
+    await expect(service.createProject({name:'Test', client_id:'c', budget:amount})).rejects.toMatchObject(invalid);
+    await expect(service.updateProject('p',{contract_value:amount})).rejects.toMatchObject(invalid);
+    await expect(service.updateProjectExpense('p','e',{amount})).rejects.toMatchObject(invalid);
+    await expect(service.createProjectExpense('p',{category:'materials',description:'Test',amount})).rejects.toMatchObject(invalid);
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+  test('write normalized cents', async () => {
+    const query = createQuery(null);
+    mockFrom.mockReturnValue(query);
+    await service.updateProject('p',{contract_value:'90,21',budget:'50.11'});
+    await service.updateProjectExpense('p','e',{amount:'12,34'});
+    expect(query.update).toHaveBeenCalledWith(expect.objectContaining({contract_value:90.21,budget:50.11}));
+    expect(query.update).toHaveBeenCalledWith(expect.objectContaining({amount:12.34}));
+  });
+});
