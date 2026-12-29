@@ -155,6 +155,7 @@ export default function DashboardScreen() {
                 <StatusPill label={tone === 'danger' ? 'High risk' : 'Watch'} tone={tone} />
                 <Text style={styles.riskName}>{translateCanonical(project.name)}</Text>
                 <Text style={styles.riskReason}>{t(reason)}</Text>
+                {project.description ? <Text style={styles.riskReason}>{t(project.description)}</Text> : null}
               </View>
             ))}
           </Card>
