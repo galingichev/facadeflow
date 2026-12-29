@@ -29,6 +29,18 @@ export const getIndustryStageLabel = (status: string): string => {
   return labels[status] || status;
 };
 
+export function getForecast(project: Project) {
+  if (!['approved', 'in_progress'].includes(project.status)) return null;
+  const contract = project.financials?.contract_value ?? project.contract_value;
+  const spent = project.financials?.actual_cost;
+  const remaining = project.estimated_remaining_cost ?? null;
+  const cents = (n: number) => Math.round(n * 100);
+  const cost = spent == null || remaining == null ? null : (cents(spent) + cents(remaining)) / 100;
+  const profit = contract == null || cost == null ? null : (cents(contract) - cents(cost)) / 100;
+  const margin = profit != null && contract != null && contract > 0 ? profit / contract : null;
+  return { remaining, cost, profit, margin };
+}
+
 export function getWarnings(project: Project): JobHealth[] {
   const f = project.financials;
   const budget = f?.budgeted_cost ?? project.budget;
@@ -36,19 +48,23 @@ export function getWarnings(project: Project): JobHealth[] {
   const cost = f?.actual_cost;
   const recorded = cost != null && (cost > 0 || (f?.expense_count ?? 0) > 0);
   const display = getStageAwareFinancialDisplay(project);
+  const plan = contract != null && budget != null ? contract - budget : null;
   const warnings: JobHealth[] = [];
   if (recorded && contract != null && cost > contract) {
     warnings.push(project.status === 'completed'
       ? { label: 'Completed but unprofitable', tone: 'danger', reason: 'Finished job closed below zero profit.' }
       : { label: 'Loss', tone: 'danger', reason: 'This project is currently losing money.' });
   } else if (display.profit != null && display.profit < 0) {
+    warnings.push({ label: 'Projected loss', tone: 'danger', reason: getForecast(project) ? 'Forecast cost exceeds contract.' : 'Budget exceeds contract value.' });
+  }
+  if (getForecast(project) && plan != null && plan < 0) {
     warnings.push({ label: 'Projected loss', tone: 'danger', reason: 'Budget exceeds contract value.' });
   }
   if (getBudgetProgress(project).overrun) {
     warnings.push({ label: 'Over budget', tone: 'danger', reason: 'Actual cost is above budget.' });
   }
   const currentMargin = recorded && contract != null && contract > 0 ? (contract - cost) / contract : null;
-  if ([display.margin, currentMargin].some(value => value != null && value >= 0 && value < 0.18)) {
+  if ([display.margin, currentMargin, getForecast(project) && contract && contract > 0 && plan != null ? plan / contract : null].some(value => value != null && value >= 0 && value < 0.18)) {
     warnings.push({ label: 'Low margin', tone: 'warning', reason: 'Margin is below the demo target.' });
   }
   if (budget == null) warnings.push({ label: 'Missing budget', tone: 'warning', reason: 'Add budget to see margin risk.' });
@@ -59,6 +75,7 @@ export function getWarnings(project: Project): JobHealth[] {
   if (!recorded && ['approved', 'in_progress', 'completed'].includes(project.status)) {
     warnings.push({ label: 'No expenses yet', tone: project.status === 'completed' ? 'warning' : 'info', reason: 'No expenses recorded yet.' });
   }
+  if (getForecast(project)?.remaining === null) warnings.push({ label: 'Estimate missing', tone: 'info', reason: 'Enter remaining cost for a forecast.' });
   return warnings;
 }
 
@@ -87,6 +104,10 @@ export const getStageAwareFinancialDisplay = (project: Project): StageAwareFinan
     return { label: 'Actual profit / margin', profit, margin, isActual: true };
   }
 
+  const forecast = getForecast(project);
+  if (forecast) {
+    return { label: 'Forecast profit / margin', profit: forecast.profit, margin: forecast.margin, isActual: false };
+  }
   const projectedProfit = contract == null || budget == null ? null : contract - budget;
   const projectedMargin = projectedProfit == null || contract == null || contract <= 0 ? null : projectedProfit / contract;
   const label = projectedProfit == null ? 'Actual profit unavailable' : 'Projected profit / margin';

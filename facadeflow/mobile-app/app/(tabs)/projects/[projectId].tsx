@@ -16,7 +16,7 @@ import type { ExpenseCategory, Project, ProjectExpense, ProjectFinancials } from
 import { formatCurrency, formatDate, getProjectStatusLabel } from '../../../src/utils';
 import { useI18n } from '../../../src/i18n';
 import { translateCanonical } from '../../../src/utils/i18nUtils';
-import { getJobHealth, warningText, formatMarginPercent, getStageAwareFinancialDisplay } from '../../../src/utils/projectInsights';
+import { getForecast, getJobHealth, warningText, formatMarginPercent, getStageAwareFinancialDisplay } from '../../../src/utils/projectInsights';
 
 const EXPENSE_CATEGORY_OPTIONS: { label: string; value: ExpenseCategory }[] = [
   { label: 'Materials', value: 'materials' },
@@ -90,7 +90,7 @@ export default function ProjectDetailScreen() {
             <Kpi label="Contract" value={financials.contract_value} tone={config.theme.primaryHover} />
             <Kpi label="Budget" value={financials.budgeted_cost} tone="#60a5fa" />
             <Kpi label="Actual cost" value={financials.actual_cost} tone={config.theme.warning} />
-            <Kpi label={profitDisplay.isActual ? 'Actual Profit' : 'Projected Profit'} value={profitDisplay.profit} tone={(profitDisplay.profit ?? 0) < 0 ? config.theme.error : config.theme.success} />
+            <Kpi label={project.status === 'completed' ? 'Actual profit' : getForecast(project) ? 'Forecast profit' : 'Projected profit'} value={profitDisplay.profit} tone={(profitDisplay.profit ?? 0) < 0 ? config.theme.error : config.theme.success} />
           </View>
         </Card>
 
@@ -117,8 +117,9 @@ function OverviewTab({ project }: { project: Project }) {
       <SectionTitle title="Profit detail view" subtitle="A simple explanation of whether this job is still on plan." />
       <View style={styles.profitPanel}>
         <View><Text style={styles.panelLabel}>{t(profitDisplay.isActual ? 'Current margin' : 'Projected margin')}</Text><Text style={styles.marginValue}>{marginText}</Text></View>
-        <View style={styles.panelCopy}><Text style={styles.panelTitle}>{getProfitStory(project, t)}</Text><Text style={styles.muted}>{t(profitDisplay.isActual ? 'Contract value minus actual expenses. Budget variance updates as expenses are recorded.' : 'Contract value minus budgeted cost. Actual profit becomes available after expenses are recorded.')}</Text></View>
+        <View style={styles.panelCopy}><Text style={styles.panelTitle}>{getProfitStory(project, t)}</Text><Text style={styles.muted}>{t(getForecast(project) ? 'Forecast cost includes spending and remaining cost.' : profitDisplay.isActual ? 'Contract value minus actual expenses. Budget variance updates as expenses are recorded.' : 'Contract value minus budgeted cost. Actual profit becomes available after expenses are recorded.')}</Text></View>
       </View>
+      <Forecast project={project} />
       <View style={styles.detailGrid}>
         <Detail label="Client" value={translateCanonical(project.client?.name || t('N/A'))} />
         <Detail label="Status" value={getProjectStatusLabel(project.status)} />
@@ -199,7 +200,7 @@ function ExpensesTab({ project }: { project: Project }) {
   return (
     <View style={styles.sectionStack}>
       <SectionTitle title="Expenses" subtitle="Record costs and immediately show the client how profit changes." />
-      <View style={styles.expenseSummary}><Kpi label="Actual Cost" value={financials.actual_cost} tone={config.theme.warning} /><Kpi label={profitDisplay.isActual ? 'Actual Profit' : 'Projected Profit'} value={profitDisplay.profit} tone={(profitDisplay.profit ?? 0) < 0 ? config.theme.error : config.theme.success} /></View>
+      <View style={styles.expenseSummary}><Kpi label="Actual Cost" value={financials.actual_cost} tone={config.theme.warning} /><Kpi label={project.status === 'completed' ? 'Actual profit' : getForecast(project) ? 'Forecast profit' : 'Projected profit'} value={profitDisplay.profit} tone={(profitDisplay.profit ?? 0) < 0 ? config.theme.error : config.theme.success} /></View>
       <View style={styles.expenseForm}>
         <Select label="Category" options={EXPENSE_CATEGORY_OPTIONS} value={category} onValueChange={(value) => setCategory(value as ExpenseCategory)} style={styles.expenseField} />
         <Input ref={descriptionRef} label="Description" value={description} onChangeText={(value) => { setDescription(value); if (successMessage) setSuccessMessage(''); }} placeholder="e.g. Aluminium profiles" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => amountRef.current?.focus()} />
@@ -222,6 +223,17 @@ function ExpensesTab({ project }: { project: Project }) {
   );
 }
 
+function Forecast({ project }: { project: Project }) {
+  const forecast = getForecast(project);
+  if (!forecast) return null;
+  return <View style={styles.detailGrid}>
+    <Detail label="Budget plan profit" value={project.financials?.planned_profit == null ? '—' : formatCurrency(project.financials.planned_profit)} />
+    <Detail label="Estimated remaining cost" value={forecast.remaining == null ? '—' : formatCurrency(forecast.remaining)} />
+    <Detail label="Forecast final cost" value={forecast.cost == null ? '—' : formatCurrency(forecast.cost)} />
+    <Detail label="Forecast profit / margin" value={forecast.profit == null ? '—' : formatCurrency(forecast.profit) + ' • ' + formatMarginPercent(forecast.margin)} />
+  </View>;
+}
+
 function ReportPreview({ project }: { project: Project }) {
   const { t } = useI18n();
   const financials = getProjectFinancials(project);
@@ -233,7 +245,8 @@ function ReportPreview({ project }: { project: Project }) {
         <View style={styles.reportHeader}><FacadeFlowMark size={38} /><View><Text style={styles.reportBrand}>FacadeFlow</Text><Text style={styles.reportSubtitle}>{t('Project Profit Report')}</Text></View></View>
         <Text style={styles.reportProject}>{translateCanonical(project.name)}</Text>
         <Text style={styles.reportClient}>{translateCanonical(project.client?.name || t('No client'))} • {t(getProjectStatusLabel(project.status))}</Text>
-        <View style={styles.reportGrid}><ReportMetric label="Contract" value={financials.contract_value} /><ReportMetric label="Budget" value={financials.budgeted_cost} /><ReportMetric label="Actual cost" value={financials.actual_cost} /><ReportMetric label={profitDisplay.isActual ? 'Actual profit' : 'Projected profit'} value={profitDisplay.profit} /></View>
+        <View style={styles.reportGrid}><ReportMetric label="Contract" value={financials.contract_value} /><ReportMetric label="Budget" value={financials.budgeted_cost} /><ReportMetric label="Actual cost" value={financials.actual_cost} /><ReportMetric label={project.status === 'completed' ? 'Actual profit' : getForecast(project) ? 'Forecast profit' : 'Projected profit'} value={profitDisplay.profit} /></View>
+        <Forecast project={project} />
         <View style={styles.reportNote}><Text style={styles.reportNoteTitle}>{t('Owner summary')}</Text><Text style={styles.reportNoteText}>{getProfitStory(project, t)} {t('This preview is designed to become the printable report/PDF styling in Phase 3.')}</Text></View>
       </View>
     </View>

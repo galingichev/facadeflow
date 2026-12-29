@@ -33,6 +33,10 @@ export default function EditProjectScreen() {
   const [status, setStatus] = useState<ProjectStatus>('draft');
   const [contractValue, setContractValue] = useState('');
   const { t } = useI18n();
+  const [remaining, setRemaining] = useState('');
+  const active = status === 'approved' || status === 'in_progress';
+  const estimate = active && remaining.trim() ? parseMoney(remaining) : null;
+  const invalidEstimate = active && !!remaining.trim() && estimate == null;
   const [budget, setBudget] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -55,6 +59,7 @@ export default function EditProjectScreen() {
       setClientId(String(currentProject.client_id || ''));
       setStatus(currentProject.status);
       setContractValue(currentProject.contract_value !== undefined && currentProject.contract_value !== null ? String(currentProject.contract_value) : '');
+      setRemaining(String(currentProject.estimated_remaining_cost ?? ''));
       setBudget(currentProject.budget !== undefined && currentProject.budget !== null ? String(currentProject.budget) : '');
       setStartDate(formatDateInput(currentProject.start_date));
       setEndDate(formatDateInput(currentProject.end_date));
@@ -74,7 +79,7 @@ export default function EditProjectScreen() {
 
     if (
       (parsedContractValue === null) ||
-      (parsedBudget === null)
+      invalidEstimate || (parsedBudget === null)
     ) {
       return;
     }
@@ -92,6 +97,7 @@ export default function EditProjectScreen() {
         status,
         contract_value: parsedContractValue,
         budget: parsedBudget,
+        estimated_remaining_cost: active ? estimate : undefined,
         start_date: normalizedStartDate || null,
         end_date: normalizedEndDate || null,
       });
@@ -198,6 +204,13 @@ export default function EditProjectScreen() {
       {budget.trim() && parseMoney(budget) == null ? (
         <Text style={{ color: config.theme.error }}>{t('Budgeted cost must be a valid number.')}</Text>
       ) : null}
+
+      {active && <View>
+        <Text style={styles.label}>{t('Estimated remaining cost')}</Text>
+        <TextInput style={styles.input} value={remaining} onChangeText={setRemaining}
+          keyboardType="decimal-pad" inputMode="decimal" placeholder={t('Blank if unknown')} />
+        {invalidEstimate && <Text style={{ color: config.theme.error }}>{t('Enter a non-negative amount with up to two decimals.')}</Text>}
+      </View>}
 
       <View style={{ height: 20 }} />
       <Button

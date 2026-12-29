@@ -51,6 +51,7 @@ export interface Project {
   end_date?: string;
   contract_value?: number;
   budget?: number;
+  estimated_remaining_cost?: number | null;
   estimated_hours?: number;
   actual_hours?: number;
   created_by: string;

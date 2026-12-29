@@ -47,3 +47,17 @@ test('FAC-30 validate the entire monetary field and preserve cents', () => {
     assert.equal(parseExpense(raw), null);
   }
 });
+
+import { getForecast, getStageAwareFinancialDisplay as display } from '../src/utils/projectInsights.ts';
+const job = {status:'in_progress',contract_value:10000,budget:9000,financials:{actual_cost:8500},estimated_remaining_cost:1000};
+test('FAC-31 active forecasts require estimates, including explicit zero', () => {
+  assert.deepEqual(getForecast(job),{cost:9500,profit:500,margin:0.05,remaining:1000});
+  assert.equal(display({...job,estimated_remaining_cost:null}).profit,null);
+  assert.equal(display({...job,estimated_remaining_cost:0}).profit,1500);
+  assert.equal(display({...job,status:'approved',estimated_remaining_cost:2000.12}).profit,-500.12);
+  assert.equal(display({...job,contract_value:0}).margin,null);
+  assert.equal(display({...job,status:'completed'}).profit,1500);
+  for (const status of ['completed','cancelled','draft','quoted','inquired','on_hold']) {
+    assert.equal(getForecast({...job,status}),null);
+  }
+});

@@ -28,6 +28,7 @@ const CREATE_PROJECT_FIELDS = [
   'start_date',
   'end_date',
   'budget',
+  'estimated_remaining_cost',
   'estimated_hours',
   'actual_hours',
 ];
@@ -138,7 +139,7 @@ function parseMoney(value) {
 }
 
 function normalizeProjectFinancialFields(payload) {
-  for (const field of ['contract_value', 'budget']) {
+  for (const field of ['contract_value', 'budget', 'estimated_remaining_cost']) {
     if (payload[field] === undefined || payload[field] === null) {
       continue;
     }

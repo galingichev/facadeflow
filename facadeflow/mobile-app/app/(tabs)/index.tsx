@@ -73,7 +73,7 @@ export default function DashboardScreen() {
   const quickStats = [
     { label: t('Inquiry pipeline'), value: money(summary?.inquiry_pipeline), icon: 'payments', tone: config.theme.primaryHover },
     { label: t('Quoted pipeline'), value: money(summary?.quoted_pipeline), icon: 'account-balance-wallet', tone: '#60a5fa' },
-    { label: t('Active projected profit'), value: money(summary?.projected_profit), icon: 'receipt-long', tone: config.theme.warning },
+    { label: t('Budget plan profit'), value: money(summary?.projected_profit), icon: 'receipt-long', tone: config.theme.warning },
     { label: t('Completed profit'), value: money(actualProfit), icon: 'trending-up', tone: actualProfit != null && actualProfit < 0 ? config.theme.error : config.theme.success },
   ];
 
@@ -141,7 +141,7 @@ export default function DashboardScreen() {
               <FinanceRow label={t('Active projects')} value={`${summary?.active_projects ?? 0}`} />
               <FinanceRow label={t('Active contracts')} value={money(summary?.active_contract_value)} />
               <FinanceRow label={t('Active budgets')} value={money(summary?.active_budgeted_cost)} />
-              <FinanceRow label={t('Projected margin')} value={formatMargin(summary?.projected_margin)} />
+              <FinanceRow label={t('Budget plan margin')} value={formatMargin(summary?.projected_margin)} />
               <FinanceRow label={t('Completed contracts with costs')} value={money(summary?.completed_contract_value)} />
               <FinanceRow label={t('Completed costs')} value={money(summary?.completed_actual_cost)} />
               <FinanceRow label={t('Revenue pipeline')} value={money(summary?.revenue_pipeline)} />

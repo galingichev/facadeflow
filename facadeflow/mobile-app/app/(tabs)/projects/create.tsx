@@ -41,6 +41,10 @@ export default function CreateProjectScreen() {
   const [clientId, setClientId] = useState('');
   const [status, setStatus] = useState<ProjectStatus>('draft');
   const [contractValue, setContractValue] = useState('');
+  const [remaining, setRemaining] = useState('');
+  const active = status === 'approved' || status === 'in_progress';
+  const estimate = active && remaining.trim() ? parseMoney(remaining) : null;
+  const invalidEstimate = active && !!remaining.trim() && estimate == null;
   const [budget, setBudget] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -69,7 +73,7 @@ export default function CreateProjectScreen() {
 
     if (
       (parsedContractValue === null) ||
-      (parsedBudget === null)
+      invalidEstimate || (parsedBudget === null)
     ) {
       setErrors({
         contractValue: parsedContractValue === null ? 'Contract value must be a valid number.' : undefined,
@@ -97,6 +101,7 @@ export default function CreateProjectScreen() {
         status,
         contract_value: parsedContractValue,
         budget: parsedBudget,
+        estimated_remaining_cost: active ? estimate : undefined,
         start_date: normalizedStartDate || undefined,
         end_date: normalizedEndDate || undefined,
       });
@@ -190,6 +195,12 @@ export default function CreateProjectScreen() {
         placeholder="Expected spend to complete"
         keyboardType="decimal-pad" inputMode="decimal"
       />
+
+      {active && <View>
+        <Input label="Estimated remaining cost" value={remaining} onChangeText={setRemaining}
+          keyboardType="decimal-pad" inputMode="decimal" placeholder={t('Blank if unknown')} />
+        {invalidEstimate && <Text style={{ color: config.theme.error }}>{t('Enter a non-negative amount with up to two decimals.')}</Text>}
+      </View>}
 
       {errors.submit ? <Text style={styles.formError}>{t(errors.submit)}</Text> : null}
       {successMessage ? <Text style={styles.successText}>{t(successMessage)}</Text> : null}

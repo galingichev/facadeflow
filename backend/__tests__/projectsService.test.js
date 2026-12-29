@@ -176,3 +176,16 @@ describe('FAC-30 strict write boundary', () => {
     expect(query.update).toHaveBeenCalledWith(expect.objectContaining({amount:12.34}));
   });
 });
+
+test('FAC-31 estimates distinguish clearing, zero and normalized cents', async () => {
+  const service = require('../services/projectsService');
+  const query = createQuery(null);
+  mockFrom.mockReset().mockReturnValue(query);
+  for (const [raw, value] of [[null,null],[0,0],['1,02',1.02],['1.21',1.21]]) {
+    await service.updateProject('p', {estimated_remaining_cost: raw});
+    expect(query.update).toHaveBeenLastCalledWith(expect.objectContaining({estimated_remaining_cost:value}));
+  }
+  for (const raw of ['-1','1,002','1.2,3','']) {
+    await expect(service.updateProject('p',{estimated_remaining_cost:raw})).rejects.toMatchObject({statusCode:400});
+  }
+});
