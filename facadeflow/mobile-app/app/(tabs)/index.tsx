@@ -5,7 +5,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { config, getApiUrl } from '../../src/lib/config/index';
 import { formatCurrency, formatDate, getProjectStatusLabel } from '../../src/utils';
 import { translateCanonical } from '../../src/utils/i18nUtils';
-import { formatMarginPercent, getBudgetActualPercent, getJobHealth, getLastExpense, getPaymentReadiness, getStageAwareFinancialDisplay } from '../../src/utils/projectInsights';
+import { formatMarginPercent, getBudgetProgress, getJobHealth, getLastExpense, getPaymentReadiness, getStageAwareFinancialDisplay } from '../../src/utils/projectInsights';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { LanguageSelector } from '../../components/LanguageSelector';
@@ -210,13 +210,12 @@ function ProjectPreview({ project, onPress }: { project: Project; onPress: () =>
   const { t } = useI18n();
   const financials = project.financials;
   const contract = financials?.contract_value ?? project.contract_value ?? null;
-  const budget = financials?.budgeted_cost ?? project.budget ?? null;
   const actualCost = financials?.actual_cost ?? 0;
   const profitDisplay = getStageAwareFinancialDisplay(project);
   const health = getJobHealth(project);
   const readiness = getPaymentReadiness(project);
   const lastExpense = getLastExpense(project);
-  const budgetPercent = getBudgetActualPercent(project);
+  const progress = getBudgetProgress(project);
   return (
     <Card style={styles.projectPreview} onPress={onPress} padding="medium">
       <View style={styles.projectPillRow}><StatusPill label={getProjectStatusLabel(project.status)} tone={statusTone(project.status)} /><StatusPill label={health.label} tone={health.tone} /></View>
@@ -225,7 +224,9 @@ function ProjectPreview({ project, onPress }: { project: Project; onPress: () =>
       <View style={styles.projectMoneyRow}><Text style={styles.smallLabel}>{t('Contract')}</Text><Text style={styles.smallValue}>{contract != null ? formatCurrency(contract) : '—'}</Text></View>
       <View style={styles.projectMoneyRow}><Text style={styles.smallLabel}>{t('Actual cost')}</Text><Text style={styles.smallValue}>{formatCurrency(actualCost)}</Text></View>
       <View style={styles.projectMoneyRow}><Text style={styles.smallLabel}>{t(profitDisplay.label)}</Text><Text style={[styles.smallValue, { color: profitDisplay.profit != null && profitDisplay.profit < 0 ? config.theme.error : config.theme.success }]}>{profitDisplay.profit == null ? '—' : `${formatCurrency(profitDisplay.profit)} • ${formatMarginPercent(profitDisplay.margin)}`}</Text></View>
-      <View style={styles.budgetBlock}><View style={styles.projectMoneyRow}><Text style={styles.smallLabel}>{t('Budget vs actual')}</Text><Text style={styles.smallValue}>{budget == null ? '—' : `${budgetPercent}%`}</Text></View><View style={styles.progressTrack}><View style={[styles.budgetFill, { width: `${budgetPercent}%`, backgroundColor: budgetPercent > 100 ? config.theme.error : config.theme.primaryHover }]} /></View></View>
+      <View style={styles.budgetBlock}><View style={styles.projectMoneyRow}><Text style={styles.smallLabel}>{t('Budget vs actual')}</Text><Text style={styles.smallValue}>{progress.percent == null ? '—' : `${progress.percent}%`}</Text></View><View style={styles.progressTrack}><View style={[styles.budgetFill, { width: `${progress.width}%`, backgroundColor: progress.overrun ? config.theme.error : config.theme.primaryHover }]} /></View>
+        {progress.overrun ? <Text style={{ color: config.theme.error }}>{t('Over budget')}: {formatCurrency(progress.overrun)}</Text> : null}
+      </View>
       <Text style={styles.lastExpense}>{t('Last expense')}: {lastExpense ? `${translateCanonical(lastExpense.description)} • ${formatCurrency(lastExpense.amount)}` : t('No expenses yet')}</Text>
       <StatusPill label={readiness.label} tone={readiness.tone} />
     </Card>

@@ -7,7 +7,7 @@ import { DemoPage, SectionTitle, StatusPill } from '../../../components/ui/DemoS
 import { useProjectsStore } from '../../../src/stores/projectsStore';
 import { useEffect } from 'react';
 import { formatCurrency, getProjectStatusLabel } from '../../../src/utils';
-import { formatMarginPercent, getBudgetActualPercent, getJobHealth, getLastExpense, getPaymentReadiness, getStageAwareFinancialDisplay } from '../../../src/utils/projectInsights';
+import { formatMarginPercent, getBudgetProgress, getJobHealth, getLastExpense, getPaymentReadiness, getStageAwareFinancialDisplay } from '../../../src/utils/projectInsights';
 import type { Project } from '../../../src/types';
 import { useI18n } from '../../../src/i18n';
 import { platformShadow } from '../../../src/utils/platformStyles';
@@ -51,7 +51,7 @@ function ProjectCard({ project, onPress, isWide }: { project: Project; onPress: 
   const progress = getProgress(project.status);
   const health = getJobHealth(project);
   const readiness = getPaymentReadiness(project);
-  const budgetPercent = getBudgetActualPercent(project);
+  const progress = getBudgetProgress(project);
   const lastExpense = getLastExpense(project);
   return (
     <Card style={[styles.card, isWide && styles.cardWide]} onPress={onPress} padding="large">
@@ -59,7 +59,9 @@ function ProjectCard({ project, onPress, isWide }: { project: Project; onPress: 
       <Text style={styles.name}>{translateCanonical(project.name)}</Text>
       <Text style={styles.client}>{translateCanonical(project.client?.name || t('No client'))}</Text>
       <View style={styles.progressWrap}><View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${progress}%` }]} /></View><Text style={styles.progressText}>{progress}% {t('progress')}</Text></View>
-      <View style={styles.budgetPanel}><View style={styles.moneyRow}><Text style={styles.moneyLabel}>{t('Budget vs actual')}</Text><Text style={styles.moneyValue}>{budget == null ? '—' : `${budgetPercent}%`}</Text></View><View style={styles.progressTrack}><View style={[styles.budgetFill, { width: `${budgetPercent}%`, backgroundColor: budgetPercent > 100 ? config.theme.error : config.theme.primaryHover }]} /></View></View>
+      <View style={styles.budgetPanel}><View style={styles.moneyRow}><Text style={styles.moneyLabel}>{t('Budget vs actual')}</Text><Text style={styles.moneyValue}>{progress.percent == null ? '—' : `${progress.percent}%`}</Text></View><View style={styles.progressTrack}><View style={[styles.budgetFill, { width: `${progress.width}%`, backgroundColor: progress.overrun ? config.theme.error : config.theme.primaryHover }]} /></View>
+        {progress.overrun ? <Text style={{ color: config.theme.error }}>{t('Over budget')}: {formatCurrency(progress.overrun)}</Text> : null}
+      </View>
       <View style={styles.moneyGrid}>
         <MoneyCell label={t('Contract')} value={contract == null ? '—' : formatCurrency(contract)} />
         <MoneyCell label={t('Budget')} value={budget == null ? '—' : formatCurrency(budget)} />

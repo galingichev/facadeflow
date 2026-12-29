@@ -8,3 +8,14 @@ test('FAC-27 negative pasted values and intermediate typed prefixes never become
   }
   assert.equal(parseExpense('25,50'), 25.5);
 });
+
+import { getBudgetProgress } from '../src/utils/projectInsights.ts';
+
+test('FAC-28 cap the bar only; zero budget has no ratio', () => {
+  const progress = (budget, actual_cost) => getBudgetProgress({budget, financials: {actual_cost}});
+  assert.deepEqual(progress(9000, 9500), {percent:105.6, width:100, overrun:500});
+  assert.deepEqual(progress(0, 20), {percent:null, width:0, overrun:20});
+  assert.deepEqual(progress(null, 20), {percent:null, width:0, overrun:null});
+  assert.equal(progress(9000, undefined).percent, null);
+  assert.equal(progress(9000, 0).percent, 0);
+});

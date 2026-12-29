@@ -94,12 +94,15 @@ export const getPaymentReadiness = (project: Project): { label: string; tone: In
   return { label: 'Review after quote approval', tone: 'info' };
 };
 
-export const getBudgetActualPercent = (project: Project): number => {
-  const budget = project.financials?.budgeted_cost ?? project.budget ?? null;
-  const actualCost = project.financials?.actual_cost ?? 0;
-  if (budget == null || budget <= 0) return 0;
-  return Math.min(100, Math.round((actualCost / budget) * 100));
-};
+export function getBudgetProgress(project: Project) {
+  const budget = project.financials?.budgeted_cost ?? project.budget;
+  const cost = project.financials?.actual_cost;
+  const percent = budget != null && budget > 0 && cost != null
+    ? Math.round(cost / budget * 1000) / 10 : null;
+  const overrun = budget != null && cost != null
+    ? Math.max(0, Math.round((cost - budget) * 100) / 100) : null;
+  return { percent, overrun, width: Math.min(100, percent ?? 0) };
+}
 
 export const getLastExpense = (project: Project): ProjectExpense | null => {
   const expenses = project.expenses || [];
