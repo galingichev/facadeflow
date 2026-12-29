@@ -1,0 +1,27 @@
+name: Supabase migration rehearsal
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'scripts/check-owner-migration.sql'
+      - '.github/workflows/migration.yml'
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb
+        with:
+          version: 3.8.0
+      - name: Rehearse on an empty local Supabase database without demo seeds
+        run: |
+          set -eu
+          cd "$(mktemp -d)"
+          supabase init
+          supabase db start
+          cd "$GITHUB_WORKSPACE/supabase/migrations"
+          PGPASSWORD=postgres psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f ../../scripts/check-owner-migration.sql
