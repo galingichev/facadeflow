@@ -51,6 +51,7 @@ export interface Project {
   end_date?: string;
   contract_value?: number;
   budget?: number;
+  estimated_remaining_cost?: number | null;
   estimated_hours?: number;
   actual_hours?: number;
   created_by: string;
@@ -100,18 +101,26 @@ export interface ProjectFinancials {
 }
 
 export interface DashboardSummary {
+  inquiry_pipeline: number | null;
+  quoted_pipeline: number | null;
+  projected_profit: number | null;
+  projected_margin: number | null;
+  active_contract_value: number | null;
+  active_budgeted_cost: number | null;
+  completed_actual_cost: number | null;
+  completed_contract_value: number | null;
   active_projects: number;
   total_projects: number;
   projects_with_financials: number;
-  total_contract_value: number;
-  total_budgeted_cost: number;
-  total_actual_cost: number;
-  total_actual_profit: number;
+  total_contract_value: number | null;
+  total_budgeted_cost: number | null;
+  total_actual_cost: number | null;
+  total_actual_profit: number | null;
   actual_margin: number | null;
   total_expenses: number;
   profitable_projects: number;
   loss_projects: number;
-  revenue_pipeline: number;
+  revenue_pipeline: number | null;
   overdue_tasks: number;
   today_appointments: number;
   estimates_sent_this_week: number;
@@ -254,7 +263,7 @@ export interface DailyBrief {
     overdue_tasks: number;
     today_appointments: number;
     estimates_sent_this_week: number;
-    revenue_pipeline: number;
+    revenue_pipeline: number | null;
   };
   items: {
     type: 'project' | 'task' | 'estimate' | 'client' | 'appointment';

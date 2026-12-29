@@ -34,7 +34,7 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
 
   const { showToast } = useToast();
   const [elapsed, setElapsed] = useState(0);
-  const timerRef = useRef<number | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {

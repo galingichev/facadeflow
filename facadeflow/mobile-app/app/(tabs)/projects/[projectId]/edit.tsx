@@ -1,3 +1,5 @@
+import { parseMoney } from '../../../../src/utils/money';
+import { useI18n } from '../../../../src/i18n';
 import React, { useState, useEffect } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
 import { View, Text, TextInput, Button, StyleSheet, Alert, ActivityIndicator, TouchableOpacity, ScrollView } from 'react-native';
@@ -30,6 +32,11 @@ export default function EditProjectScreen() {
   const [clientId, setClientId] = useState('');
   const [status, setStatus] = useState<ProjectStatus>('draft');
   const [contractValue, setContractValue] = useState('');
+  const { t } = useI18n();
+  const [remaining, setRemaining] = useState('');
+  const active = status === 'approved' || status === 'in_progress';
+  const estimate = active && remaining.trim() ? parseMoney(remaining) : null;
+  const invalidEstimate = active && !!remaining.trim() && estimate == null;
   const [budget, setBudget] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -52,6 +59,7 @@ export default function EditProjectScreen() {
       setClientId(String(currentProject.client_id || ''));
       setStatus(currentProject.status);
       setContractValue(currentProject.contract_value !== undefined && currentProject.contract_value !== null ? String(currentProject.contract_value) : '');
+      setRemaining(String(currentProject.estimated_remaining_cost ?? ''));
       setBudget(currentProject.budget !== undefined && currentProject.budget !== null ? String(currentProject.budget) : '');
       setStartDate(formatDateInput(currentProject.start_date));
       setEndDate(formatDateInput(currentProject.end_date));
@@ -64,16 +72,15 @@ export default function EditProjectScreen() {
       return;
     }
 
-    const parsedContractValue = contractValue.trim() ? Number(contractValue) : undefined;
-    const parsedBudget = budget.trim() ? Number(budget) : undefined;
+    const parsedContractValue = contractValue.trim() ? parseMoney(contractValue) : undefined;
+    const parsedBudget = budget.trim() ? parseMoney(budget) : undefined;
     const normalizedStartDate = startDate.trim();
     const normalizedEndDate = endDate.trim();
 
     if (
-      (parsedContractValue !== undefined && !Number.isFinite(parsedContractValue)) ||
-      (parsedBudget !== undefined && !Number.isFinite(parsedBudget))
+      (parsedContractValue === null) ||
+      invalidEstimate || (parsedBudget === null)
     ) {
-      Alert.alert('Error', 'Contract value and budgeted cost must be valid numbers');
       return;
     }
 
@@ -90,6 +97,7 @@ export default function EditProjectScreen() {
         status,
         contract_value: parsedContractValue,
         budget: parsedBudget,
+        estimated_remaining_cost: active ? estimate : undefined,
         start_date: normalizedStartDate || null,
         end_date: normalizedEndDate || null,
       });
@@ -178,8 +186,11 @@ export default function EditProjectScreen() {
         onChangeText={setContractValue}
         placeholder="Total payable by client"
         placeholderTextColor={config.theme.textSecondary}
-        keyboardType="numeric"
+        keyboardType="decimal-pad" inputMode="decimal"
       />
+      {contractValue.trim() && parseMoney(contractValue) == null ? (
+        <Text style={{ color: config.theme.error }}>{t('Contract value must be a valid number.')}</Text>
+      ) : null}
 
       <Text style={styles.label}>Budgeted Cost</Text>
       <TextInput
@@ -188,8 +199,18 @@ export default function EditProjectScreen() {
         onChangeText={setBudget}
         placeholder="Expected spend to complete"
         placeholderTextColor={config.theme.textSecondary}
-        keyboardType="numeric"
+        keyboardType="decimal-pad" inputMode="decimal"
       />
+      {budget.trim() && parseMoney(budget) == null ? (
+        <Text style={{ color: config.theme.error }}>{t('Budgeted cost must be a valid number.')}</Text>
+      ) : null}
+
+      {active && <View>
+        <Text style={styles.label}>{t('Estimated remaining cost')}</Text>
+        <TextInput style={styles.input} value={remaining} onChangeText={setRemaining}
+          keyboardType="decimal-pad" inputMode="decimal" placeholder={t('Blank if unknown')} />
+        {invalidEstimate && <Text style={{ color: config.theme.error }}>{t('Enter a non-negative amount with up to two decimals.')}</Text>}
+      </View>}
 
       <View style={{ height: 20 }} />
       <Button

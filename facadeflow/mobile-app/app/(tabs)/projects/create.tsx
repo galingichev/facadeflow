@@ -1,3 +1,4 @@
+import { parseMoney } from '../../../src/utils/money';
 import React, { useState } from 'react';
 import { View, Text, Button, StyleSheet, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -40,6 +41,10 @@ export default function CreateProjectScreen() {
   const [clientId, setClientId] = useState('');
   const [status, setStatus] = useState<ProjectStatus>('draft');
   const [contractValue, setContractValue] = useState('');
+  const [remaining, setRemaining] = useState('');
+  const active = status === 'approved' || status === 'in_progress';
+  const estimate = active && remaining.trim() ? parseMoney(remaining) : null;
+  const invalidEstimate = active && !!remaining.trim() && estimate == null;
   const [budget, setBudget] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -61,18 +66,18 @@ export default function CreateProjectScreen() {
       return;
     }
 
-    const parsedContractValue = contractValue.trim() ? Number(contractValue) : undefined;
-    const parsedBudget = budget.trim() ? Number(budget) : undefined;
+    const parsedContractValue = contractValue.trim() ? parseMoney(contractValue) : undefined;
+    const parsedBudget = budget.trim() ? parseMoney(budget) : undefined;
     const normalizedStartDate = startDate.trim();
     const normalizedEndDate = endDate.trim();
 
     if (
-      (parsedContractValue !== undefined && !Number.isFinite(parsedContractValue)) ||
-      (parsedBudget !== undefined && !Number.isFinite(parsedBudget))
+      (parsedContractValue === null) ||
+      invalidEstimate || (parsedBudget === null)
     ) {
       setErrors({
-        contractValue: parsedContractValue !== undefined && !Number.isFinite(parsedContractValue) ? 'Contract value must be a valid number.' : undefined,
-        budget: parsedBudget !== undefined && !Number.isFinite(parsedBudget) ? 'Budgeted cost must be a valid number.' : undefined,
+        contractValue: parsedContractValue === null ? 'Contract value must be a valid number.' : undefined,
+        budget: parsedBudget === null ? 'Budgeted cost must be a valid number.' : undefined,
       });
       return;
     }
@@ -96,6 +101,7 @@ export default function CreateProjectScreen() {
         status,
         contract_value: parsedContractValue,
         budget: parsedBudget,
+        estimated_remaining_cost: active ? estimate : undefined,
         start_date: normalizedStartDate || undefined,
         end_date: normalizedEndDate || undefined,
       });
@@ -175,7 +181,7 @@ export default function CreateProjectScreen() {
           clearFieldError('contractValue');
         }}
         placeholder="Total payable by client"
-        keyboardType="numeric"
+        keyboardType="decimal-pad" inputMode="decimal"
       />
 
       <Input
@@ -187,8 +193,14 @@ export default function CreateProjectScreen() {
           clearFieldError('budget');
         }}
         placeholder="Expected spend to complete"
-        keyboardType="numeric"
+        keyboardType="decimal-pad" inputMode="decimal"
       />
+
+      {active && <View>
+        <Input label="Estimated remaining cost" value={remaining} onChangeText={setRemaining}
+          keyboardType="decimal-pad" inputMode="decimal" placeholder={t('Blank if unknown')} />
+        {invalidEstimate && <Text style={{ color: config.theme.error }}>{t('Enter a non-negative amount with up to two decimals.')}</Text>}
+      </View>}
 
       {errors.submit ? <Text style={styles.formError}>{t(errors.submit)}</Text> : null}
       {successMessage ? <Text style={styles.successText}>{t(successMessage)}</Text> : null}

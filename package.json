@@ -27,7 +27,6 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^22.0.0",
     "@types/react": "~19.1.0",
-    "@types/react-native": "~0.73.0",
     "@typescript-eslint/eslint-plugin": "^8.0.0",
     "@typescript-eslint/parser": "^8.61.0",
     "eslint": "^9.0.0",
@@ -53,5 +52,10 @@
   "license": "ISC",
   "overrides": {
     "shell-quote": "^1.8.4"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    }
   }
 }

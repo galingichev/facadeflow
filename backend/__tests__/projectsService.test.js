@@ -109,6 +109,8 @@ describe('projectsService', () => {
     ['invalid text', 'not-a-number'],
     ['zero', 0],
     ['negative', -25],
+    ['negative comma', '-25,50'],
+    ['negative dot', '-25.50'],
   ])('createProjectExpense rejects %s amount before inserting', async (_label, amount) => {
     const projectsService = require('../services/projectsService');
 
@@ -152,4 +154,38 @@ describe('projectsService', () => {
       created_by: '11111111-1111-4111-8111-111111111111',
     });
   });
+});
+
+describe('FAC-30 strict write boundary', () => {
+  const service = require('../services/projectsService');
+  beforeEach(() => mockFrom.mockReset());
+  test.each(['1.234', '1e2', '1,2.3', '-25,50', true, [5]])('reject %j before writing', async amount => {
+    const invalid = { statusCode: 400 };
+    await expect(service.createProject({name:'Test', client_id:'c', budget:amount})).rejects.toMatchObject(invalid);
+    await expect(service.updateProject('p',{contract_value:amount})).rejects.toMatchObject(invalid);
+    await expect(service.updateProjectExpense('p','e',{amount})).rejects.toMatchObject(invalid);
+    await expect(service.createProjectExpense('p',{category:'materials',description:'Test',amount})).rejects.toMatchObject(invalid);
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+  test('write normalized cents', async () => {
+    const query = createQuery(null);
+    mockFrom.mockReturnValue(query);
+    await service.updateProject('p',{contract_value:'90,21',budget:'50.11'});
+    await service.updateProjectExpense('p','e',{amount:'12,34'});
+    expect(query.update).toHaveBeenCalledWith(expect.objectContaining({contract_value:90.21,budget:50.11}));
+    expect(query.update).toHaveBeenCalledWith(expect.objectContaining({amount:12.34}));
+  });
+});
+
+test('FAC-31 estimates distinguish clearing, zero and normalized cents', async () => {
+  const service = require('../services/projectsService');
+  const query = createQuery(null);
+  mockFrom.mockReset().mockReturnValue(query);
+  for (const [raw, value] of [[null,null],[0,0],['1,02',1.02],['1.21',1.21]]) {
+    await service.updateProject('p', {estimated_remaining_cost: raw});
+    expect(query.update).toHaveBeenLastCalledWith(expect.objectContaining({estimated_remaining_cost:value}));
+  }
+  for (const raw of ['-1','1,002','1.2,3','']) {
+    await expect(service.updateProject('p',{estimated_remaining_cost:raw})).rejects.toMatchObject({statusCode:400});
+  }
 });

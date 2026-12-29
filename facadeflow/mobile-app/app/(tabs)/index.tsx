@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { config, getApiUrl } from '../../src/lib/config/index';
 import { formatCurrency, formatDate, getProjectStatusLabel } from '../../src/utils';
 import { translateCanonical } from '../../src/utils/i18nUtils';
-import { formatMarginPercent, getBudgetActualPercent, getJobHealth, getLastExpense, getPaymentReadiness, getStageAwareFinancialDisplay } from '../../src/utils/projectInsights';
+import { formatMarginPercent, getBudgetProgress, reviewText, getJobHealth, warningText, getLastExpense, getPaymentReadiness, getStageAwareFinancialDisplay } from '../../src/utils/projectInsights';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { LanguageSelector } from '../../components/LanguageSelector';
@@ -61,9 +61,9 @@ export default function DashboardScreen() {
     }
   }, [t]);
 
-  useEffect(() => { setLoading(true); handleFetch(); }, [handleFetch]);
+  useFocusEffect(useCallback(() => { setLoading(true); handleFetch(); }, [handleFetch]));
 
-  const actualProfit = summary?.total_actual_profit ?? 0;
+  const actualProfit = summary?.total_actual_profit;
   const margin = summary?.actual_margin;
   const topProjects = useMemo(() => projects.slice(0, 4), [projects]);
   const atRiskProjects = useMemo(() => getAtRiskProjects(projects, t), [projects, t]);
@@ -71,10 +71,10 @@ export default function DashboardScreen() {
   const ownerBriefing = useMemo(() => getOwnerBriefing(projects, summary, t), [projects, summary, t]);
   const primaryReportProject = useMemo(() => projects.find((project) => project.status === 'in_progress') || projects[0], [projects]);
   const quickStats = [
-    { label: t('Contract value'), value: formatCurrency(summary?.total_contract_value ?? 0), icon: 'payments', tone: config.theme.primaryHover },
-    { label: t('Budgeted cost'), value: formatCurrency(summary?.total_budgeted_cost ?? 0), icon: 'account-balance-wallet', tone: '#60a5fa' },
-    { label: t('Actual cost'), value: formatCurrency(summary?.total_actual_cost ?? 0), icon: 'receipt-long', tone: config.theme.warning },
-    { label: t('Actual profit'), value: formatCurrency(actualProfit), icon: 'trending-up', tone: actualProfit < 0 ? config.theme.error : config.theme.success },
+    { label: t('Inquiry pipeline'), value: money(summary?.inquiry_pipeline), icon: 'payments', tone: config.theme.primaryHover },
+    { label: t('Quoted pipeline'), value: money(summary?.quoted_pipeline), icon: 'account-balance-wallet', tone: '#60a5fa' },
+    { label: t('Budget plan profit'), value: money(summary?.projected_profit), icon: 'receipt-long', tone: config.theme.warning },
+    { label: t('Completed profit'), value: money(actualProfit), icon: 'trending-up', tone: actualProfit != null && actualProfit < 0 ? config.theme.error : config.theme.success },
   ];
 
   if (loading) {
@@ -132,14 +132,25 @@ export default function DashboardScreen() {
           <Card style={styles.snapshotCard} padding="large">
             <SectionTitle title="Profit Snapshot" subtitle="Dashboard summary: the client can understand portfolio health in under one minute." />
             <View style={styles.snapshotHero}>
-              <Text style={styles.snapshotLabel}>{t('Portfolio margin')}</Text>
+              <Text style={styles.snapshotLabel}>{t('Completed margin')}</Text>
               <Text style={styles.marginValue}>{formatMargin(margin)}</Text>
               <Text style={styles.muted}>{summary?.profitable_projects ?? 0} {t('profitable projects')} • {summary?.loss_projects ?? 0} {t('loss projects')} • {summary?.total_expenses ?? 0} {t('expenses')}</Text>
             </View>
             <View style={styles.financeRows}>
               <FinanceRow label={t('Projects with financials')} value={`${summary?.projects_with_financials ?? 0} ${t('of')} ${summary?.total_projects ?? 0}`} />
               <FinanceRow label={t('Active projects')} value={`${summary?.active_projects ?? 0}`} />
-              <FinanceRow label={t('Revenue pipeline')} value={formatCurrency(summary?.revenue_pipeline ?? 0)} />
+              <FinanceRow label={t('Active contracts')} value={money(summary?.active_contract_value)} />
+              <FinanceRow label={t('Active budgets')} value={money(summary?.active_budgeted_cost)} />
+              <FinanceRow label={t('Budget plan margin')} value={formatMargin(summary?.projected_margin)} />
+              <FinanceRow label={t('Completed contracts with costs')} value={money(summary?.completed_contract_value)} />
+              <FinanceRow label={t('Completed costs')} value={money(summary?.completed_actual_cost)} />
+              {projects.map(project => {
+                const advice = reviewText(project, t, n => formatCurrency(n, 'EUR'));
+                return advice ? <Text key={project.id} style={styles.riskReason}>
+                  {translateCanonical(project.name)} · {formatProfitDisplay(project)} — {advice}
+                </Text> : null;
+              })}
+              <FinanceRow label={t('Revenue pipeline')} value={money(summary?.revenue_pipeline)} />
             </View>
           </Card>
 
@@ -150,6 +161,7 @@ export default function DashboardScreen() {
                 <StatusPill label={tone === 'danger' ? 'High risk' : 'Watch'} tone={tone} />
                 <Text style={styles.riskName}>{translateCanonical(project.name)}</Text>
                 <Text style={styles.riskReason}>{t(reason)}</Text>
+                {project.description ? <Text style={styles.riskReason}>{t(project.description)}</Text> : null}
               </View>
             ))}
           </Card>
@@ -168,7 +180,7 @@ export default function DashboardScreen() {
           </Card>
 
           <Card style={styles.workflowCard} padding="large">
-            <SectionTitle title="Report preview" subtitle="Client-facing snapshot with the next financial action." />
+            <SectionTitle title="Report preview" subtitle="Internal owner summary" />
             <View style={styles.reportPreview}>
               <View style={styles.reportHeader}>
                 <FacadeFlowMark size={30} />
@@ -177,12 +189,13 @@ export default function DashboardScreen() {
                   <Text style={styles.reportSub}>{translateCanonical(primaryReportProject?.name || t('Demo portfolio'))} • {translateCanonical(primaryReportProject?.client?.name || t('Demo client'))}</Text>
                 </View>
               </View>
-              <FinanceRow label={t('Contract value')} value={formatCurrency(primaryReportProject?.financials?.contract_value ?? primaryReportProject?.contract_value ?? summary?.total_contract_value ?? 0)} />
-              <FinanceRow label={t('Budgeted cost')} value={formatCurrency(primaryReportProject?.financials?.budgeted_cost ?? primaryReportProject?.budget ?? summary?.total_budgeted_cost ?? 0)} />
-              <FinanceRow label={t('Actual cost')} value={formatCurrency(primaryReportProject?.financials?.actual_cost ?? summary?.total_actual_cost ?? 0)} />
-              {primaryReportProject ? <FinanceRow label={t(getStageAwareFinancialDisplay(primaryReportProject).label)} value={formatProfitDisplay(primaryReportProject)} /> : <FinanceRow label={t('Actual profit / margin')} value={`${formatCurrency(summary?.total_actual_profit ?? 0)} • ${formatMarginPercent(summary?.actual_margin)}`} />}
+              <FinanceRow label={t('Contract value')} value={money(primaryReportProject?.financials?.contract_value ?? primaryReportProject?.contract_value)} />
+              <FinanceRow label={t('Budgeted cost')} value={money(primaryReportProject?.financials?.budgeted_cost ?? primaryReportProject?.budget)} />
+              <FinanceRow label={t('Actual cost')} value={money(primaryReportProject?.financials?.actual_cost)} />
+              {primaryReportProject ? <FinanceRow label={t(getStageAwareFinancialDisplay(primaryReportProject).label)} value={formatProfitDisplay(primaryReportProject)} /> : <FinanceRow label={t('Actual profit / margin')} value={`${money(summary?.total_actual_profit)} • ${formatMarginPercent(summary?.actual_margin)}`} />}
               {primaryReportProject ? <StatusPill label={getPaymentReadiness(primaryReportProject).label} tone={getPaymentReadiness(primaryReportProject).tone} /> : null}
-              <View style={styles.reportFooter}><Text style={styles.reportFooterText}>{t('Notes / next action: verify latest site costs, then send the owner-ready progress claim.')}</Text></View>
+              {primaryReportProject && <Text style={styles.riskReason}>{warningText(primaryReportProject, t)}</Text>}
+              <View style={styles.reportFooter}><Text style={styles.reportFooterText}>{primaryReportProject && reviewText(primaryReportProject, t, n => formatCurrency(n, 'EUR'))}</Text></View>
             </View>
           </Card>
         </View>
@@ -205,13 +218,12 @@ function ProjectPreview({ project, onPress }: { project: Project; onPress: () =>
   const { t } = useI18n();
   const financials = project.financials;
   const contract = financials?.contract_value ?? project.contract_value ?? null;
-  const budget = financials?.budgeted_cost ?? project.budget ?? null;
   const actualCost = financials?.actual_cost ?? 0;
   const profitDisplay = getStageAwareFinancialDisplay(project);
   const health = getJobHealth(project);
   const readiness = getPaymentReadiness(project);
   const lastExpense = getLastExpense(project);
-  const budgetPercent = getBudgetActualPercent(project);
+  const progress = getBudgetProgress(project);
   return (
     <Card style={styles.projectPreview} onPress={onPress} padding="medium">
       <View style={styles.projectPillRow}><StatusPill label={getProjectStatusLabel(project.status)} tone={statusTone(project.status)} /><StatusPill label={health.label} tone={health.tone} /></View>
@@ -220,13 +232,16 @@ function ProjectPreview({ project, onPress }: { project: Project; onPress: () =>
       <View style={styles.projectMoneyRow}><Text style={styles.smallLabel}>{t('Contract')}</Text><Text style={styles.smallValue}>{contract != null ? formatCurrency(contract) : '—'}</Text></View>
       <View style={styles.projectMoneyRow}><Text style={styles.smallLabel}>{t('Actual cost')}</Text><Text style={styles.smallValue}>{formatCurrency(actualCost)}</Text></View>
       <View style={styles.projectMoneyRow}><Text style={styles.smallLabel}>{t(profitDisplay.label)}</Text><Text style={[styles.smallValue, { color: profitDisplay.profit != null && profitDisplay.profit < 0 ? config.theme.error : config.theme.success }]}>{profitDisplay.profit == null ? '—' : `${formatCurrency(profitDisplay.profit)} • ${formatMarginPercent(profitDisplay.margin)}`}</Text></View>
-      <View style={styles.budgetBlock}><View style={styles.projectMoneyRow}><Text style={styles.smallLabel}>{t('Budget vs actual')}</Text><Text style={styles.smallValue}>{budget == null ? '—' : `${budgetPercent}%`}</Text></View><View style={styles.progressTrack}><View style={[styles.budgetFill, { width: `${budgetPercent}%`, backgroundColor: budgetPercent > 100 ? config.theme.error : config.theme.primaryHover }]} /></View></View>
+      <View style={styles.budgetBlock}><View style={styles.projectMoneyRow}><Text style={styles.smallLabel}>{t('Budget vs actual')}</Text><Text style={styles.smallValue}>{progress.percent == null ? '—' : `${progress.percent}%`}</Text></View><View style={styles.progressTrack}><View style={[styles.budgetFill, { width: `${progress.width}%`, backgroundColor: progress.overrun ? config.theme.error : config.theme.primaryHover }]} /></View>
+        {progress.overrun ? <Text style={{ color: config.theme.error }}>{t('Over budget')}: {formatCurrency(progress.overrun)}</Text> : null}
+      </View>
       <Text style={styles.lastExpense}>{t('Last expense')}: {lastExpense ? `${translateCanonical(lastExpense.description)} • ${formatCurrency(lastExpense.amount)}` : t('No expenses yet')}</Text>
       <StatusPill label={readiness.label} tone={readiness.tone} />
     </Card>
   );
 }
 
+function money(value?: number | null) { return value == null ? "—" : formatCurrency(value); }
 function FinanceRow({ label, value }: { label: string; value: string }) { return <View style={styles.financeRow}><Text style={styles.financeLabel}>{label}</Text><Text style={styles.financeValue}>{value}</Text></View>; }
 function formatMargin(value: number | null | undefined) { return formatMarginPercent(value); }
 function formatProfitDisplay(project: Project) {
@@ -236,10 +251,10 @@ function formatProfitDisplay(project: Project) {
 function statusTone(status: string): 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'purple' { if (status === 'completed') return 'success'; if (status === 'quoted' || status === 'inquired') return 'warning'; if (status === 'on_hold' || status === 'cancelled') return 'danger'; if (status === 'in_progress') return 'info'; if (status === 'approved') return 'purple'; return 'neutral'; }
 function getOwnerBriefing(projects: Project[], summary: DashboardSummary | null, t: (text: string) => string) {
   const healthRows = projects.map((project) => ({ project, health: getJobHealth(project) }));
-  const riskCount = healthRows.filter(({ health }) => health.tone === 'danger' || health.label === 'Low margin').length;
+  const riskCount = healthRows.filter(({ health }) => health.tone === 'danger' || health.tone === 'warning').length;
   const claimReady = projects.filter((project) => getPaymentReadiness(project).label === 'Ready for progress claim').length;
   const recentTotal = getRecentExpenses(projects).reduce((sum, expense) => sum + expense.amount, 0);
-  const nextRisk = healthRows.find(({ health }) => health.tone === 'danger' || health.label === 'Low margin');
+  const nextRisk = healthRows.find(({ health }) => health.tone === 'danger' || health.tone === 'warning');
   return [
     { title: 'Job Health', copy: riskCount > 0 ? `${riskCount} ${t(riskCount === 1 ? 'project needs owner review.' : 'projects need owner review.')}` : 'All active demo jobs look controlled.', icon: riskCount > 0 ? 'warning' : 'verified', color: riskCount > 0 ? config.theme.warning : config.theme.success },
     { title: 'Payment readiness', copy: claimReady > 0 ? `${claimReady} ${t(claimReady === 1 ? 'job ready for progress claim.' : 'jobs ready for progress claim.')}` : 'No progress claim is ready yet.', icon: 'request-quote', color: claimReady > 0 ? config.theme.success : config.theme.textMuted },
@@ -248,15 +263,11 @@ function getOwnerBriefing(projects: Project[], summary: DashboardSummary | null,
   ];
 }
 function getAtRiskProjects(projects: Project[], t: (text: string) => string): RiskProject[] {
-  return projects.map((project) => {
-    const f = project.financials;
-    const variance = f?.cost_variance ?? null;
-    const margin = f?.actual_margin ?? null;
-    if (project.status === 'on_hold' || project.status === 'cancelled') return { project, reason: 'Paused or cancelled status needs attention.', tone: 'danger' as const };
-    if (variance != null && variance < 0) return { project, reason: `${formatCurrency(Math.abs(variance))} ${t('over budget.')}`, tone: 'danger' as const };
-    if (margin != null && margin < 0.18) return { project, reason: project.description || `${t('Margin at')} ${formatMargin(margin)}; ${t('review pricing or expenses.')}`, tone: 'warning' as const };
-    return null;
-  }).filter(Boolean).slice(0, 3) as RiskProject[];
+  return projects.flatMap<RiskProject>(project => {
+    const { tone } = getJobHealth(project);
+    if (tone !== 'warning' && tone !== 'danger') return [];
+    return [{ project, tone, reason: warningText(project, t) }];
+  });
 }
 function getRecentExpenses(projects: Project[]): RecentExpense[] {
   return projects.flatMap((project) => (project.expenses || []).map((expense) => ({ ...expense, projectName: project.name, clientName: project.client?.name }))).sort((a, b) => new Date(b.expense_date).getTime() - new Date(a.expense_date).getTime()).slice(0, 5);
