@@ -51,7 +51,7 @@ function ProjectCard({ project, onPress, isWide }: { project: Project; onPress: 
   const progress = getProgress(project.status);
   const health = getJobHealth(project);
   const readiness = getPaymentReadiness(project);
-  const progress = getBudgetProgress(project);
+  const budgetProgress = getBudgetProgress(project);
   const lastExpense = getLastExpense(project);
   return (
     <Card style={[styles.card, isWide && styles.cardWide]} onPress={onPress} padding="large">
@@ -59,8 +59,8 @@ function ProjectCard({ project, onPress, isWide }: { project: Project; onPress: 
       <Text style={styles.name}>{translateCanonical(project.name)}</Text>
       <Text style={styles.client}>{translateCanonical(project.client?.name || t('No client'))}</Text>
       <View style={styles.progressWrap}><View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${progress}%` }]} /></View><Text style={styles.progressText}>{progress}% {t('progress')}</Text></View>
-      <View style={styles.budgetPanel}><View style={styles.moneyRow}><Text style={styles.moneyLabel}>{t('Budget vs actual')}</Text><Text style={styles.moneyValue}>{progress.percent == null ? '—' : `${progress.percent}%`}</Text></View><View style={styles.progressTrack}><View style={[styles.budgetFill, { width: `${progress.width}%`, backgroundColor: progress.overrun ? config.theme.error : config.theme.primaryHover }]} /></View>
-        {progress.overrun ? <Text style={{ color: config.theme.error }}>{t('Over budget')}: {formatCurrency(progress.overrun)}</Text> : null}
+      <View style={styles.budgetPanel}><View style={styles.moneyRow}><Text style={styles.moneyLabel}>{t('Budget vs actual')}</Text><Text style={styles.moneyValue}>{budgetProgress.percent == null ? '—' : `${budgetProgress.percent}%`}</Text></View><View style={styles.progressTrack}><View style={[styles.budgetFill, { width: `${budgetProgress.width}%`, backgroundColor: budgetProgress.overrun ? config.theme.error : config.theme.primaryHover }]} /></View>
+        {budgetProgress.overrun ? <Text style={{ color: config.theme.error }}>{t('Over budget')}: {formatCurrency(budgetProgress.overrun)}</Text> : null}
       </View>
       <View style={styles.moneyGrid}>
         <MoneyCell label={t('Contract')} value={contract == null ? '—' : formatCurrency(contract)} />
