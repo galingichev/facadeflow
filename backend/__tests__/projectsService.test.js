@@ -109,6 +109,8 @@ describe('projectsService', () => {
     ['invalid text', 'not-a-number'],
     ['zero', 0],
     ['negative', -25],
+    ['negative comma', '-25,50'],
+    ['negative dot', '-25.50'],
   ])('createProjectExpense rejects %s amount before inserting', async (_label, amount) => {
     const projectsService = require('../services/projectsService');
 

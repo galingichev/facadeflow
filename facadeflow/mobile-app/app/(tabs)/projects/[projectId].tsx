@@ -1,3 +1,4 @@
+import { parseExpense } from '../../../src/utils/money';
 import React from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Alert, Platform, useWindowDimensions, TextInput } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -155,13 +156,12 @@ function ExpensesTab({ project }: { project: Project }) {
   const loadExpenses = React.useCallback(async () => { setIsLoadingExpenses(true); try { setExpenses(await projectsApi.getExpenses(project.id)); } catch (error: any) { Alert.alert(t('Error'), t(error.response?.data?.error || 'Failed to fetch project expenses')); } finally { setIsLoadingExpenses(false); } }, [project.id, t]);
   React.useEffect(() => { if (project.expenses) setExpenses(project.expenses); else loadExpenses(); }, [loadExpenses, project.expenses]);
   const resetForm = () => { setCategory('materials'); setDescription(''); setAmount(''); setAmountError(''); setVendor(''); setExpenseDate(new Date().toISOString().slice(0, 10)); };
-  const normalizeAmount = (value: string) => value.replace(',', '.').replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
   const createExpense = async () => {
     const trimmedAmount = amount.trim();
-    const parsedAmount = Number(trimmedAmount);
+    const parsedAmount = parseExpense(trimmedAmount);
     setSuccessMessage('');
     if (!description.trim()) { Alert.alert(t('Error'), t('Expense description is required')); descriptionRef.current?.focus(); return; }
-    if (!trimmedAmount || !Number.isFinite(parsedAmount) || parsedAmount <= 0) { setAmountError(EXPENSE_AMOUNT_ERROR); amountRef.current?.focus(); return; }
+    if (parsedAmount == null) { setAmountError(EXPENSE_AMOUNT_ERROR); amountRef.current?.focus(); return; }
     if (!expenseDate.trim()) { Alert.alert(t('Error'), t('Expense date is required')); expenseDateRef.current?.focus(); return; }
     setAmountError('');
     setIsSavingExpense(true);
@@ -188,7 +188,7 @@ function ExpensesTab({ project }: { project: Project }) {
       <View style={styles.expenseForm}>
         <Select label="Category" options={EXPENSE_CATEGORY_OPTIONS} value={category} onValueChange={(value) => setCategory(value as ExpenseCategory)} style={styles.expenseField} />
         <Input ref={descriptionRef} label="Description" value={description} onChangeText={(value) => { setDescription(value); if (successMessage) setSuccessMessage(''); }} placeholder="e.g. Aluminium profiles" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => amountRef.current?.focus()} />
-        <Input ref={amountRef} label="Amount" value={amount} onChangeText={(value) => { setAmount(normalizeAmount(value)); if (amountError) setAmountError(''); if (successMessage) setSuccessMessage(''); }} keyboardType="decimal-pad" inputMode="decimal" placeholder="0.00" error={amountError} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => vendorRef.current?.focus()} />
+        <Input ref={amountRef} label="Amount" value={amount} onChangeText={(value) => { setAmount(value); setAmountError(value.includes('-') ? EXPENSE_AMOUNT_ERROR : ''); if (successMessage) setSuccessMessage(''); }} keyboardType="decimal-pad" inputMode="decimal" placeholder="0.00" error={amountError} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => vendorRef.current?.focus()} />
         <Input ref={vendorRef} label="Vendor" value={vendor} onChangeText={(value) => { setVendor(value); if (successMessage) setSuccessMessage(''); }} placeholder="Optional" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => expenseDateRef.current?.focus()} />
         <Input ref={expenseDateRef} label="Expense Date" value={expenseDate} onChangeText={(value) => { setExpenseDate(value); if (successMessage) setSuccessMessage(''); }} placeholder="YYYY-MM-DD" returnKeyType="done" onSubmitEditing={createExpense} />
         {successMessage ? <Text style={styles.successMessage}>{t(successMessage)}</Text> : null}
